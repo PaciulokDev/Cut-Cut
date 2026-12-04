@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Cut Cut – scena do zrzutu</title>
+  <style>html, body { margin: 0; background: #000; overflow: hidden; }</style>
+</head>
+<body>
+  <script type="module">
+    // ?scene=<nazwa> – przygotowuje aplikację do zrzutu ekranu (shot.ps1).
+    import { loadApp, waitFor, click, key, frames } from "./app-frame.js";
+    const scene = new URLSearchParams(location.search).get("scene") || "audio";
+    const win = await loadApp({ width: "100vw", height: "100vh" });
+    const $ = (s) => win.document.querySelector(s);
+    const open = async (paths) => {
+      win.__mock.open = paths;
+      click(win, "#au-open");
+      await waitFor(() => $("#au-busy").hidden && win.document.querySelectorAll("#au-strip-items .strip-item").length);
+    };
+    win.CutCut.activate("audio");
+    if (scene === "audio") {
+      await open(["C:\\Nagrania\\lektor stereo-4s.wav", "C:\\Nagrania\\wywiad ąę-12s.mp3"]);
+      click(win, "#au-new");
+      win.document.querySelectorAll("#au-strip-items .strip-item")[1].click();
+      await frames();
+      // Zaznaczenie, przejścia i korektor jak po kilku ruchach użytkownika.
+      const set = (i, v) => {
+        const r = win.document.querySelectorAll("#au-fx input[type=range]")[i];
+        r.value = v;
+        r.dispatchEvent(new win.Event("input"));
+        r.dispatchEvent(new win.Event("change"));
+      };
+      set(1, 4); set(3, 3); set(4, 1.5); set(5, 2);
+      const cv = $("#au-wave");
+      const r = cv.getBoundingClientRect();
+      const ev = (type, x) => cv.dispatchEvent(new win.PointerEvent(type, { clientX: r.left + x, clientY: r.top + 140, button: 0, pointerId: 1, bubbles: true }));
+      ev("pointerdown", r.width * 0.38); ev("pointermove", r.width * 0.45); ev("pointermove", r.width * 0.55); ev("pointerup", r.width * 0.55);
+    }
+    await frames();
+    document.title = "ready";
+  </script>
+</body>
+</html>

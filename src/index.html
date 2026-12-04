@@ -6,8 +6,10 @@
   <title>Cut Cut</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="photo/photo.css">
+  <link rel="stylesheet" href="audio/audio.css">
   <script src="app.js" defer></script>
   <script type="module" src="photo/photo.js"></script>
+  <script type="module" src="audio/audio.js"></script>
 </head>
 <body>
   <!-- Ikony współdzielone -->
@@ -43,6 +45,15 @@
       <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M9 20l-5-5a1.8 1.8 0 0 1 0-2.6L12.4 4a1.8 1.8 0 0 1 2.6 0l5 5a1.8 1.8 0 0 1 0 2.6L11.6 20z"/><path d="M9 20h11"/><path d="M8.5 8l7.5 7.5"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/></symbol>
       <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/></symbol>
+      <symbol id="i-au-new" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></symbol>
+      <symbol id="i-au-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-au-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+      <symbol id="i-au-pause" viewBox="0 0 24 24"><rect x="6.5" y="5.5" width="3.5" height="13" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5.5" width="3.5" height="13" rx="1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-au-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-au-start" viewBox="0 0 24 24"><path d="M6 5.5v13"/><path d="M18 5.5v13L9 12z" fill="currentColor"/></symbol>
+      <symbol id="i-au-cut" viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 7.8L20 17M8.2 16.2L20 7"/></symbol>
+      <symbol id="i-au-trim" viewBox="0 0 24 24"><path d="M4 5v14M20 5v14"/><path d="M8 12h8"/><path d="M10.5 9.5L8 12l2.5 2.5M13.5 9.5L16 12l-2.5 2.5"/></symbol>
+      <symbol id="i-au-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
     </defs>
   </svg>
 
@@ -257,24 +268,108 @@
 
     <!-- Obszar roboczy: DŹWIĘK -->
     <section class="workspace ws-audio" data-ws="audio" hidden>
-      <div class="panel area-wave">
-        <div class="panel-head">Ścieżka</div>
-        <div class="panel-body viewer wave">
-          <div class="empty">
-            <svg class="ico"><use href="#i-audio"/></svg>
-            <span>Brak otwartego nagrania</span>
+      <div class="panel area-au-main">
+        <div class="ph-toolbar">
+          <button class="tb-btn" id="au-new" title="Nowy projekt – pusta oś czasu (Ctrl+N)"><svg class="ico"><use href="#i-au-new"/></svg>Nowy</button>
+          <button class="tb-btn" id="au-open" title="Otwórz (Ctrl+O)"><svg class="ico"><use href="#i-folder"/></svg>Otwórz</button>
+          <button class="tb-btn au-rec" id="au-record" title="Nagrywaj z mikrofonu (R)"><svg class="ico"><use href="#i-au-record"/></svg>Nagraj</button>
+          <span class="tb-sep"></span>
+          <button class="tb-icon" id="au-undo" title="Cofnij (Ctrl+Z)"><svg class="ico"><use href="#i-undo"/></svg></button>
+          <button class="tb-icon" id="au-redo" title="Ponów (Ctrl+Y)"><svg class="ico"><use href="#i-redo"/></svg></button>
+          <span class="tb-sep"></span>
+          <button class="tb-btn" id="au-cut" title="Usuń zaznaczony fragment (Delete)"><svg class="ico"><use href="#i-au-cut"/></svg>Usuń</button>
+          <button class="tb-btn" id="au-trim" title="Zostaw tylko zaznaczony fragment"><svg class="ico"><use href="#i-au-trim"/></svg>Przytnij</button>
+          <span class="tb-flex"></span>
+          <span class="tb-info" id="au-info"></span>
+          <button class="tb-icon" id="au-compare" title="Przytrzymaj, aby usłyszeć bez efektów (\)"><svg class="ico"><use href="#i-compare"/></svg></button>
+          <button class="tb-btn primary" id="au-return" title="Wróć do edytora filmów z poprawionym dźwiękiem" hidden><svg class="ico"><use href="#i-video"/></svg>Wróć do filmu</button>
+          <button class="tb-btn primary" id="au-export" title="Eksportuj (Ctrl+S)"><svg class="ico"><use href="#i-export"/></svg>Eksportuj</button>
+        </div>
+
+        <div class="au-recbar" id="au-recbar" hidden>
+          <span class="au-rec-dot"></span>
+          <span class="au-rec-state" id="au-rec-state">Nagrywanie</span>
+          <span class="au-rec-time" id="au-rec-time">00:00.0</span>
+          <div class="au-meter" title="Poziom sygnału z mikrofonu"><div class="au-meter-fill" id="au-meter"></div></div>
+          <select class="au-select" id="au-mic" title="Mikrofon"></select>
+          <span class="tb-flex"></span>
+          <button class="tb-btn" id="au-rec-pause" title="Pauza / wznów (Spacja)"><svg class="ico"><use href="#i-au-pause"/></svg><span>Pauza</span></button>
+          <button class="tb-btn primary" id="au-rec-stop" title="Zakończ i wstaw nagranie (Enter)"><svg class="ico"><use href="#i-au-stop"/></svg>Zakończ</button>
+          <button class="tb-btn" id="au-rec-cancel" title="Odrzuć to nagranie (Esc)"><svg class="ico"><use href="#i-close"/></svg>Odrzuć</button>
+        </div>
+
+        <div class="au-view" id="au-view">
+          <canvas id="au-wave"></canvas>
+          <div class="ph-empty" id="au-empty">
+            <div class="ph-empty-icon"><svg class="ico"><use href="#i-audio"/></svg></div>
+            <div class="ph-empty-title">Otwórz nagranie albo zacznij od zera</div>
+            <div class="au-empty-actions">
+              <button class="tb-btn primary big" id="au-open-big"><svg class="ico"><use href="#i-folder"/></svg>Otwórz pliki</button>
+              <button class="tb-btn big" id="au-record-big"><svg class="ico"><use href="#i-au-record"/></svg>Nagraj z mikrofonu</button>
+              <button class="tb-btn big" id="au-new-big"><svg class="ico"><use href="#i-au-new"/></svg>Nowy projekt</button>
+            </div>
+            <div class="ph-empty-sub">lub przeciągnij pliki w to miejsce – można kilka naraz</div>
+            <div class="ph-empty-formats">WAV · MP3 · M4A · FLAC · OGG · Opus · WMA · AIFF · dźwięk z filmów MP4, MKV, MOV…</div>
+          </div>
+          <div class="au-blank" id="au-blank" hidden>
+            <span>Pusta oś czasu</span>
+            <button class="tb-btn primary" id="au-record-blank"><svg class="ico"><use href="#i-au-record"/></svg>Nagraj (R)</button>
+          </div>
+          <div class="ph-drop au-drop" id="au-drop" hidden><span>Upuść, aby dodać nagrania</span></div>
+          <div class="ph-busy" id="au-busy" hidden><span class="spinner"></span><span id="au-busy-text"></span></div>
+        </div>
+
+        <div class="au-transport">
+          <button class="tb-icon" id="au-home" title="Na początek (Home)"><svg class="ico"><use href="#i-au-start"/></svg></button>
+          <button class="au-play" id="au-play" title="Odtwórz / pauza (Spacja)"><svg class="ico"><use href="#i-au-play"/></svg></button>
+          <button class="tb-icon" id="au-stop" title="Zatrzymaj"><svg class="ico"><use href="#i-au-stop"/></svg></button>
+          <span class="au-time"><span id="au-time">00:00.000</span><span class="au-time-total"> / <span id="au-total">00:00.000</span></span></span>
+          <span class="au-sel" id="au-sel"></span>
+          <span class="tb-flex"></span>
+          <div class="tb-zoom">
+            <button class="tb-icon" id="au-zoom-out" title="Pomniejsz (Ctrl+kółko)"><svg class="ico"><use href="#i-minus"/></svg></button>
+            <button class="tb-zoomval" id="au-zoom-fit" title="Całe nagranie (Ctrl+0)">Całość</button>
+            <button class="tb-icon" id="au-zoom-in" title="Powiększ (Ctrl+kółko)"><svg class="ico"><use href="#i-plus"/></svg></button>
           </div>
         </div>
-      </div>
-      <div class="panel area-effects">
-        <div class="panel-head">Efekty</div>
-        <div class="panel-body empty-hint">Otwórz nagranie, aby dodać efekty</div>
-      </div>
-      <div class="panel area-transport">
-        <div class="panel-body transport">
-          <span class="time">00:00.000</span>
+
+        <div class="ph-strip au-strip" id="au-strip" hidden>
+          <div class="strip-items" id="au-strip-items"></div>
+          <button class="strip-add" id="au-strip-add" title="Dodaj nagrania (Ctrl+O)"><svg class="ico"><use href="#i-plus"/></svg></button>
         </div>
       </div>
+
+      <div class="panel area-au-fx">
+        <div class="panel-head">Efekty</div>
+        <div class="ph-pane au-fx" id="au-fx"></div>
+      </div>
+
+      <dialog class="modal" id="au-export-dlg">
+        <form class="modal-body" id="au-ex-form">
+          <h2>Eksportuj dźwięk</h2>
+          <div class="field">
+            <div class="field-label">Format</div>
+            <div class="chips" id="au-ex-formats"></div>
+          </div>
+          <div class="field" id="au-ex-q-field">
+            <div class="field-label" id="au-ex-q-label">Jakość</div>
+            <div class="chips small" id="au-ex-quality"></div>
+          </div>
+          <div class="field">
+            <div class="field-label">Kanały</div>
+            <div class="chips small" id="au-ex-channels"></div>
+          </div>
+          <div class="field">
+            <div class="field-label">Częstotliwość próbkowania</div>
+            <div class="chips small" id="au-ex-rates"></div>
+          </div>
+          <div class="field-note" id="au-ex-note"></div>
+          <div class="modal-actions">
+            <button type="button" class="tb-btn" id="au-ex-cancel">Anuluj</button>
+            <button type="submit" class="tb-btn primary">Zapisz jako…</button>
+          </div>
+        </form>
+      </dialog>
     </section>
   </main>
 
