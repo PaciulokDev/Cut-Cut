@@ -9,7 +9,8 @@ import { createGallery } from "./gallery.js";
 import { createCompositor } from "./gl.js";
 import { createPlayer } from "./player.js";
 import { createTimeline } from "./timeline.js";
-import { createInspector } from "./inspector.js";
+import { createInspector, canvasForFormat } from "./inspector.js";
+import { createExportDialog } from "./export.js";
 import { createOverlayEditor, overlayPanel, TOOLS } from "./overlays.js";
 import { kindDef } from "../photo/inkedit.js";
 
@@ -71,6 +72,7 @@ export function changed(reason = "project") {
     player?.refresh();
   }
   updateTransport();
+  if (exporter && $("#vd-export-dlg").open) exporter.sync();
   for (const fn of listeners) fn(reason);
 }
 
@@ -115,7 +117,7 @@ export function select(id) {
 
 /* ============================== Galeria ============================== */
 
-let gallery = null;
+let gallery = null, exporter = null;
 const view = (m) => ({ ...m, ...liveOf(m.id) });
 
 function syncGallery() {
@@ -335,6 +337,7 @@ function updateTransport() {
   const empty = !V.p.v1.length;
   for (const id of ["vd-play", "vd-start", "vd-end", "vd-prev", "vd-next", "vd-split"]) $(`#${id}`).disabled = empty;
   $("#vd-delete").disabled = !V.sel;
+  $("#vd-export").disabled = empty;
 }
 
 export async function seekTo(t) {
@@ -534,6 +537,14 @@ const isTyping = (t) => t.closest?.("input, textarea, select, [contenteditable]"
 /** Skróty obsługiwane przez późniejsze moduły (np. eksport – Ctrl+E). */
 export const shortcuts = {};
 
+/** Okno eksportu filmu (Ctrl+E). */
+export function openExport() {
+  if (V.ffmpegError) return toast(V.ffmpegError, "error");
+  if (!V.p.v1.length) return toast("Dodaj klip na oś czasu, aby wyeksportować film.", "error");
+  player?.pause();
+  exporter.open();
+}
+
 function bindUi() {
   setupPlayback();
   gallery = createGallery($("#vd-gallery"), {
@@ -545,6 +556,16 @@ function bindUi() {
   $("#vd-add-big").addEventListener("click", openDialog);
   $("#vd-undo").addEventListener("click", undo);
   $("#vd-redo").addEventListener("click", redo);
+
+  exporter = createExportDialog({
+    dialog: $("#vd-export-dlg"),
+    getProject: () => V.p,
+    edit: (fn) => edit(fn),
+    toast,
+    canvasForFormat,
+  });
+  shortcuts.export = openExport;
+  $("#vd-export").addEventListener("click", openExport);
 
   document.addEventListener("keydown", (e) => {
     if (app()?.current !== "video" || isTyping(e.target) || document.querySelector(".ws-video dialog[open]")) return;

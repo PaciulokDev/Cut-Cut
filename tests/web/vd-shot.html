@@ -12,6 +12,7 @@
     //   &clips=1                  – pliki wideo również wstawione na V1
     //   &demo=1                   – dodatkowo: przejście, tekst na T1, dźwięk na A2, głowica w 3 s
     //   &sel=clip|color|transition|audio – zaznaczenie (panel właściwości)
+    //   &export=yt1080|vertical|custom|progress – otwarte okno eksportu
     import { loadApp, defaultHandlers, mediaInfo } from "./vd-mock-tauri.js";
     localStorage.removeItem("cutcut.video.project");
     const q = new URLSearchParams(location.search);
@@ -53,6 +54,19 @@
     if (!sel) app.video.select(null);
     // Bez await: przy czasie wirtualnym klatki <video> mogą się nie doczekać.
     if (q.get("demo") && !["arrow", "textedit"].includes(sel)) app.video.seekTo(3);
+    const ex = q.get("export");
+    if (ex) {
+      h.video_encoders = () => ["h264_nvenc", "hevc_nvenc"];
+      app.video.openExport();
+      if (ex === "progress") {
+        h.__save = () => "C:/Users/Ja/Desktop/wakacje.mp4";
+        h.video_export = ({ onProgress }) => {
+          setTimeout(() => onProgress.onmessage(0.42), 0);
+          return new Promise(() => {});
+        };
+        app.doc.querySelector("#vx-go").click();
+      } else app.doc.querySelector(`.vx-preset[data-preset="${ex}"]`)?.click();
+    }
     document.title = "ready";
   </script>
 </body>

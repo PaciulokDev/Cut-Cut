@@ -21,10 +21,14 @@ function defaults(kind, canvas) {
 }
 
 /** PNG obiektu w rozdzielczości wyjściowej (base64 bez prefiksu) – do eksportu. */
-export async function renderOverlayPng(mark, canvasW, canvasH, outW, outH) {
+// Inne proporcje wyjścia niż projektu: płótno projektu wpisane w środek (bez rozciągania).
+// `alpha` – przezroczystość wpieczona w obrazek (klatka w trakcie pojawiania się).
+export async function renderOverlayPng(mark, canvasW, canvasH, outW, outH, alpha = 1) {
   const cv = new OffscreenCanvas(outW, outH);
   const g = cv.getContext("2d");
-  g.setTransform(outW / canvasW, 0, 0, outH / canvasH, 0, 0);
+  const k = Math.min(outW / canvasW, outH / canvasH);
+  g.setTransform(k, 0, 0, k, (outW - canvasW * k) / 2, (outH - canvasH * k) / 2);
+  g.globalAlpha = alpha;
   Ink.drawMarks(g, [mark]);
   const blob = await cv.convertToBlob({ type: "image/png" });
   const bytes = new Uint8Array(await blob.arrayBuffer());

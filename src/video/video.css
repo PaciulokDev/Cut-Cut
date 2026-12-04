@@ -308,3 +308,54 @@
   clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
 }
 .tl-insert { position: absolute; width: 3px; margin-left: -1px; background: #fff; border-radius: 2px; z-index: 7; pointer-events: none; box-shadow: 0 0 6px var(--accent); }
+
+/* ---- Okno eksportu filmu ---- */
+.modal.vx { width: 600px; max-height: calc(100vh - 40px); overflow: auto; }
+.vx-sub { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.vx-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+.vx-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  text-align: left;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: background .12s, box-shadow .12s;
+}
+.vx-preset:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.vx-preset.active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--raised));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.vx-preset-name { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.vx-preset-spec { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vx-warn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #f3d58a;
+  background: color-mix(in srgb, #f0b429 10%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f0b429 35%, transparent);
+}
+.vx-warn span { flex: 1; }
+.vx-warn .tb-btn { flex: none; }
+.vx-summary { margin-top: 14px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vx-custom { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+.vx-custom .field { margin-top: 16px; min-width: 0; }
+.vx-custom .chips + .chip.vx-hw { margin-top: 8px; }
+.vx-custom .size-row { margin-top: 8px; }
+.vx-custom input[type="range"] { width: 100%; }
+.vx-custom .chips.seg { margin-bottom: 8px; }
+.vx-custom #vx-akbps { margin-top: 8px; }
+.vx-file { margin-top: 4px; font-size: 12px; color: var(--muted); word-break: break-all; }
+.vx-bar { height: 8px; margin-top: 20px; border-radius: 4px; overflow: hidden; background: var(--raised); box-shadow: inset 0 0 0 1px var(--border); }
+.vx-bar > div { height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
+.vx-progress-text { margin-top: 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }

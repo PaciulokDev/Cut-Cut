@@ -225,9 +225,11 @@ pub fn validate(job: &RenderJob) -> Result<(), String> {
                 return Err(format!("Nieznane przejście: {}", t.kind));
             }
         }
-        let d = trans_len(job, i);
-        if d > 0.0 && d > clip_len(&job.clips[i - 1]).min(clip_len(c)) / 2.0 + 1e-6 {
-            return Err("Przejście jest dłuższe niż połowa klipu.".into());
+        // Przejście do klipu i z klipu nie mogą na siebie nachodzić (oś czasu w interfejsie
+        // ogranicza je do połowy klipu; klatka z kawałka osi zaczyna się na początku przejścia).
+        let next = if i + 1 < job.clips.len() { trans_len(job, i + 1) } else { 0.0 };
+        if trans_len(job, i) + next > clip_len(c) + 1e-6 {
+            return Err("Przejścia nachodzą na siebie – klip jest za krótki.".into());
         }
     }
     for a in &job.audio {
@@ -1035,8 +1037,16 @@ mod tests {
     #[test]
     fn rejects_too_long_transition() {
         let mut b = clip("b.mp4", 1.0);
-        b.transition = trans("fade", 0.8);
-        assert!(validate(&job(vec![clip("a.mp4", 1.0), b])).is_err());
+        b.transition = trans("fade", 1.2);
+        assert!(validate(&job(vec![clip("a.mp4", 2.0), b.clone()])).is_err());
+        // Klip w całości pod przejściem – dozwolony (klatka z kawałka osi).
+        b.transition = trans("fade", 1.0);
+        assert!(validate(&job(vec![clip("a.mp4", 1.0), b])).is_ok());
+        // Przejście do i z klipu nachodzą na siebie.
+        let (mut m, mut c) = (clip("m.mp4", 1.0), clip("c.mp4", 2.0));
+        m.transition = trans("fade", 0.6);
+        c.transition = trans("fade", 0.6);
+        assert!(validate(&job(vec![clip("a.mp4", 2.0), m, c])).is_err());
     }
 
     #[test]
@@ -1153,6 +1163,36 @@ mod tests {
         execute(&j, "t-frame", &d.join("tmp"), |_| {}).unwrap();
         let img = image::open(d.join("k.png")).unwrap();
         assert_eq!((img.width(), img.height()), (320, 180));
+    }
+
+    /// Klatka z wyciętego kawałka osi (jak `sliceJob` w export.js) = ta sama klatka z całego filmu.
+    /// Kawałek zaczyna się od początku przejścia, więc pierwszy klip trwa dokładnie tyle co przejście.
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn frame_slice_in_transition_matches_full() {
+        let d = tmp("slice");
+        let (a_src, b_src) = (make_src(&d, "a.mp4", 2, false), make_src(&d, "b.mp4", 2, false));
+        let frame = |clips: Vec<JClip>, seek: f64, name: &str| {
+            let mut j = job(clips);
+            j.output = Output { container: "png".into(), vcodec: Some("png".into()), acodec: None, w: 320, h: 180, seek: Some(seek), path: d.join(name).to_str().unwrap().into(), ..output() };
+            execute(&j, &format!("t-{name}"), &d.join("tmp"), |_| {}).unwrap();
+            image::open(d.join(name)).unwrap().to_rgb8()
+        };
+        let mk = |src: &str, a: f64, b: f64, t: Option<Transition>| {
+            let mut c = clip(src, b);
+            c.src_in = a;
+            c.has_audio = false;
+            c.lut = None;
+            c.transition = t;
+            c
+        };
+        // B przesunięte (od 0,5 s źródła), żeby obraz A i B w tej samej chwili był inny.
+        let full = frame(vec![mk(&a_src, 0.0, 2.0, None), mk(&b_src, 0.5, 2.0, trans("fade", 1.0))], 1.5, "full.png");
+        let part = frame(vec![mk(&a_src, 1.0, 2.0, None), mk(&b_src, 0.5, 1.5, trans("fade", 1.0))], 0.5, "part.png");
+        let diff = full.pixels().zip(part.pixels())
+            .map(|(x, y)| (0..3).map(|k| (x[k] as i32 - y[k] as i32).abs()).max().unwrap())
+            .max().unwrap();
+        assert!(diff <= 6, "różnica {diff}");
     }
 
     fn identity_cube() -> String {
