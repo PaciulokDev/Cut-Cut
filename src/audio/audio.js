@@ -585,7 +585,7 @@ const fmtSec = (v) => `${v.toFixed(1)} s`;
 function buildPanel() {
   // Głośność
   const vol = sliderRow({
-    label: "Całość", min: -24, max: 24, step: 0.5, def: 0, fmt: fmtDb,
+    label: "Całość", min: -24, max: 24, step: 0.1, def: 0, fmt: fmtDb,
     get: (it) => it.fx.volume, set: (it, v) => (it.fx.volume = v),
   });
   const modes = document.createElement("div");
