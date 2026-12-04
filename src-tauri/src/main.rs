@@ -3,6 +3,7 @@
 
 mod imaging;
 mod matte;
+mod render;
 mod segment;
 #[cfg(windows)]
 mod wic;
