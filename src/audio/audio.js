@@ -322,7 +322,8 @@ function tick() {
   rafId = 0;
   const it = cur();
   if (!it || !player.playing) return;
-  const s = Math.round(player.time * it.rate);
+  // Podgląd odszumiania odtwarza osobny bufor – jego czas liczymy od początku okna.
+  const s = Math.round((dn.previewing ? dn.preview.from : 0) + player.time * it.rate);
   wave.playhead = s;
   wave.follow(s);
   wave.draw();
@@ -337,6 +338,8 @@ player.onstate((state) => {
   el.play.title = playing ? "Pauza (Spacja)" : "Odtwórz (Spacja)";
   if (playing && !rafId) rafId = requestAnimationFrame(tick);
   if (!playing) {
+    dn.previewing = false;
+    syncControls();
     wave.playhead = null;
     if (state === "ended" && it) it.cursor = S.playStart;
     wave.draw();
@@ -358,6 +361,7 @@ function playRange() {
 function togglePlay() {
   const it = cur();
   if (!it || S.busy || rec.active) return;
+  if (dn.previewing) return stopPlayback(false);
   if (player.playing) {
     it.cursor = Math.round(player.time * it.rate);
     player.pause();
@@ -374,8 +378,10 @@ function togglePlay() {
 function stopPlayback(rewind = true) {
   const it = cur();
   if (!player.playing) return;
+  const wasPreview = dn.previewing;
   player.stop();
-  if (it && rewind) it.cursor = S.playStart;
+  dn.previewing = false;
+  if (it && rewind && !wasPreview) it.cursor = S.playStart;
   wave.playhead = null;
   wave.draw();
   updateTransport();
@@ -493,6 +499,175 @@ function dragFade(which, sec, done) {
   }
   if (fadeBefore) change(null, fadeBefore);
   fadeBefore = null;
+}
+
+/* ============================== Usuwanie szumu ============================== */
+
+const PREVIEW_SECS = 8;
+const dn = { strength: 12, learn: false, preview: null, previewing: false, ab: "after" };
+
+/** Klucz stanu, od którego zależy podgląd – zmiana unieważnia gotowy wynik. */
+const previewKey = (it) => `${it.id}:${it.rev}:${it.cursor}:${dn.strength}:${dn.learn && it.sel ? it.sel.join("-") : ""}`;
+
+/**
+ * Próbki do filtra. Przy nauce z zaznaczenia zaznaczony fragment idzie na początek,
+ * a Rust mierzy szum na [0, długość zaznaczenia]; ten przedrostek jest potem odcinany.
+ */
+function denoiseInput(it, from, to) {
+  const body = T.flatten(it.sources, T.trimTo(it.segments, from, to), it.channels);
+  if (!(dn.learn && it.sel)) return { chs: body, prefix: 0, noise: null };
+  const [a, b] = it.sel;
+  const sel = T.flatten(it.sources, T.trimTo(it.segments, a, b), it.channels);
+  const chs = body.map((c, i) => {
+    const out = new Float32Array(sel[i].length + c.length);
+    out.set(sel[i]);
+    out.set(c, sel[i].length);
+    return out;
+  });
+  return { chs, prefix: sel[0].length, noise: [0, sel[0].length / it.rate] };
+}
+
+async function runDenoise(it, from, to) {
+  const { chs, prefix, noise } = denoiseInput(it, from, to);
+  const buf = await IO.denoise(chs, it.rate, { strength: dn.strength, noise });
+  const out = Array.from({ length: it.channels }, (_, c) => buf.getChannelData(c).subarray(prefix));
+  return { before: chs.map((c) => c.subarray(prefix)), after: out, buffer: buf, prefix };
+}
+
+function playPreview(offset = 0) {
+  const p = dn.preview;
+  player.playBuffer(dn.ab === "after" ? p.after : p.before, offset);
+  dn.previewing = true;
+  syncControls();
+}
+
+async function previewDenoise() {
+  const it = cur();
+  if (!enabled()) return;
+  if (dn.previewing) return stopPlayback(false);
+  const len = lengthOf(it), win = Math.round(PREVIEW_SECS * it.rate);
+  const from = clamp(it.cursor - Math.round(win / 2), 0, Math.max(0, len - win));
+  const to = Math.min(len, from + win);
+  if (dn.preview?.key !== previewKey(it)) {
+    setBusy("Odszumianie fragmentu…");
+    try {
+      const r = await runDenoise(it, from, to);
+      dn.preview = { key: previewKey(it), from, before: r.before, after: r.after };
+      dn.ab = "after";
+    } catch (err) {
+      console.error(err);
+      return app.toast(`Nie udało się odszumić: ${err?.message ?? err}`, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+  stopPlayback(false);
+  playPreview(0);
+}
+
+function setAB(which) {
+  if (!dn.preview) return;
+  dn.ab = which;
+  if (dn.previewing) playPreview(player.time);
+  syncControls();
+}
+
+async function applyDenoise() {
+  const it = cur();
+  if (!enabled()) return;
+  stopPlayback(false);
+  setBusy("Usuwanie szumu z całego nagrania…");
+  try {
+    const len = lengthOf(it);
+    const r = await runDenoise(it, 0, len);
+    // Wynik bez przedrostka nauki jako nowe źródło (próbki z AudioBuffera bez kopiowania, gdy się da).
+    const chs = r.prefix ? r.after.map((c) => c.slice()) : adoptBuffer(r.buffer);
+    change((x) => {
+      const src = addSource(x, chs);
+      x.segments = [{ src, start: 0, end: chs[0].length, gain: 1 }];
+    });
+    dn.preview = null;
+    app.toast("Szum usunięty. Ctrl+Z cofa zmianę.");
+  } catch (err) {
+    console.error(err);
+    app.toast(`Nie udało się odszumić: ${err?.message ?? err}`, "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
+function buildDenoiseSection() {
+  const row = document.createElement("div");
+  row.className = "srow";
+  row.innerHTML = `<div class="srow-top"><span>Siła</span><span class="srow-val"></span></div>
+    <input type="range" id="au-dn-strength" min="6" max="30" step="1">`;
+  const input = row.querySelector("input");
+  const val = row.querySelector(".srow-val");
+  input.value = dn.strength;
+  input.addEventListener("input", () => {
+    dn.strength = +input.value;
+    syncControls();
+  });
+  row.addEventListener("dblclick", () => {
+    dn.strength = 12;
+    syncControls();
+  });
+
+  const learn = document.createElement("label");
+  learn.className = "au-check";
+  learn.innerHTML = '<input type="checkbox" id="au-dn-learn"><span>Naucz się szumu z zaznaczenia</span>';
+  const box = learn.querySelector("input");
+  box.addEventListener("change", () => {
+    dn.learn = box.checked;
+    syncControls();
+  });
+
+  const previewBtn = pbtn("Odsłuchaj", previewDenoise, "pbtn");
+  previewBtn.id = "au-dn-preview";
+  const applyBtn = pbtn("Zastosuj", applyDenoise, "pbtn primary");
+  applyBtn.id = "au-dn-apply";
+  const actions = document.createElement("div");
+  actions.className = "btn-row";
+  actions.append(previewBtn, applyBtn);
+
+  const ab = document.createElement("div");
+  ab.className = "chips au-ab";
+  const mk = (id, label, which) => {
+    const c = document.createElement("button");
+    c.className = "chip";
+    c.id = id;
+    c.textContent = label;
+    c.title = which === "after" ? "Odsłuch po usunięciu szumu" : "Odsłuch oryginału";
+    c.addEventListener("click", () => setAB(which));
+    return c;
+  };
+  const before = mk("au-dn-before", "Przed", "before");
+  const after = mk("au-dn-after", "Po", "after");
+  ab.append(before, after);
+
+  const tip = hint("");
+  controls.push(() => {
+    const it = cur(), on = enabled();
+    input.value = dn.strength;
+    val.textContent = `${dn.strength} dB`;
+    paintFill(input, 6);
+    input.disabled = !on;
+    const canLearn = on && !!it?.sel;
+    box.disabled = !canLearn;
+    box.checked = dn.learn && canLearn;
+    learn.classList.toggle("disabled", !canLearn);
+    previewBtn.disabled = applyBtn.disabled = !on;
+    previewBtn.querySelector("span").textContent = dn.previewing ? "Zatrzymaj odsłuch" : "Odsłuchaj";
+    previewBtn.classList.toggle("au-active", dn.previewing);
+    const ready = !!dn.preview && it && dn.preview.key === previewKey(it);
+    before.disabled = after.disabled = !ready;
+    before.classList.toggle("active", ready && dn.ab === "before");
+    after.classList.toggle("active", ready && dn.ab === "after");
+    tip.textContent = canLearn
+      ? "Najlepiej zaznacz kawałek samej ciszy (sam szum) i włącz naukę z zaznaczenia."
+      : "Bez zaznaczenia poziom szumu jest mierzony w przerwach między słowami. Odsłuch obejmuje 8 s wokół kursora.";
+  });
+  return section("Usuwanie szumu", row, learn, actions, ab, tip);
 }
 
 /* ============================== Panel efektów ============================== */
@@ -646,6 +821,7 @@ function buildPanel() {
     section("Korektor", ...eqRows, eqReset,
       hint("Zmiany słychać od razu podczas odtwarzania. Przytrzymaj \\ albo przycisk porównania, aby usłyszeć oryginał.")),
     section("Przejścia", fadeIn, fadeOut, hint("Możesz też przeciągać białe uchwyty w górnych rogach fali.")),
+    buildDenoiseSection(),
   );
 }
 
