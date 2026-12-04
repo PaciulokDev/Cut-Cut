@@ -9,6 +9,7 @@ import { createGallery } from "./gallery.js";
 import { createCompositor } from "./gl.js";
 import { createPlayer } from "./player.js";
 import { createTimeline } from "./timeline.js";
+import { createInspector } from "./inspector.js";
 
 const KEY = "cutcut.video.project";
 const HISTORY_MAX = 100;
@@ -61,6 +62,7 @@ export function changed(reason = "project") {
   updateEmpty();
   updateHistoryButtons();
   timeline?.render();
+  inspector?.render();
   if (reason !== "select") {
     layoutStage();
     player?.refresh();
@@ -231,7 +233,44 @@ export async function openDialog() {
 
 /* ============================== Oś czasu i odtwarzanie ============================== */
 
-export let player = null, timeline = null, compositor = null;
+export let player = null, timeline = null, compositor = null, inspector = null;
+
+/** Akcje z panelu właściwości obsługiwane przez późniejsze moduły (eksport / wysyłka dźwięku). */
+export const actions = {};
+
+let liveBefore = null;
+/** Zmiana z panelu: live – podgląd bez wpisu historii; inaczej jeden krok historii. */
+function inspEdit(fn, live = false) {
+  if (live) {
+    liveBefore ??= M.serialize(V.p);
+    fn(V.p);
+    timeline?.render();
+    inspector?.render();
+    player?.refresh();
+    updateTransport();
+    return;
+  }
+  const before = liveBefore ?? M.serialize(V.p);
+  liveBefore = null;
+  fn(V.p);
+  commit(before);
+}
+
+function onAction(name, id) {
+  if (name === "detach") {
+    edit((p) => M.detachAudio(p, id));
+  } else if (name === "copyColorAll") {
+    const src = M.findItem(V.p, id)?.item;
+    if (src) edit((p) => p.v1.forEach((c) => (c.color = { ...src.color })));
+    toast("Kolory skopiowane na wszystkie klipy.");
+  } else if (name === "compare") {
+    player.bypassColor = id;
+  } else if (name === "remove") {
+    edit((p) => M.removeItem(p, id));
+  } else if (actions[name]) {
+    actions[name](id);
+  }
+}
 let glCanvas = null, inkCanvas = null;
 
 /** Dopasowuje płótno podglądu do miejsca (proporcje projektu, rozdzielczość ≤ projektu). */
@@ -362,6 +401,15 @@ function setupPlayback() {
     if (!player.playing) player.refresh();
   }).observe(stage);
 
+  inspector = createInspector($("#vd-insp-body"), {
+    getProject: () => V.p,
+    getSelection: () => V.sel,
+    edit: inspEdit,
+    onAction,
+    getFrame: (clipId) => player.decks.find((d) => d.clipId === clipId && d.el.readyState >= 2)?.el ?? null,
+    head: $("#vd-inspector .panel-head"),
+  });
+
   let dragBefore = null;
   timeline = createTimeline($("#vd-timeline"), {
     getProject: () => V.p,
@@ -477,8 +525,12 @@ function bindUi() {
     else if (e.key === "Delete" || e.key === "Backspace") removeSelected();
     else if (e.key === "+" || e.key === "=") timeline.setZoom(timeline.zoom * 1.25);
     else if (e.key === "-") timeline.setZoom(timeline.zoom / 1.25);
+    else if (e.key === "\\" && !e.repeat) player.bypassColor = true;
     else return;
     e.preventDefault();
+  });
+  document.addEventListener("keyup", (e) => {
+    if (e.key === "\\" && player?.bypassColor) player.bypassColor = false;
   });
 
   // Przeciąganie plików na okno – tylko gdy aktywny jest obszar Wideo.

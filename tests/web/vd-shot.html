@@ -11,6 +11,7 @@
     //   ?files=C:/a.mp4,C:/b.mp3  – pliki dodane do galerii
     //   &clips=1                  – pliki wideo również wstawione na V1
     //   &demo=1                   – dodatkowo: przejście, tekst na T1, dźwięk na A2, głowica w 3 s
+    //   &sel=clip|color|transition|audio – zaznaczenie (panel właściwości)
     import { loadApp, defaultHandlers, mediaInfo } from "./vd-mock-tauri.js";
     localStorage.removeItem("cutcut.video.project");
     const q = new URLSearchParams(location.search);
@@ -35,8 +36,15 @@
         const music = added.find((m) => m.kind === "audio");
         if (music) M.addAudio(p, "a2", music.id, 0.5);
       });
-      await app.video.seekTo(3);
     }
+    const sel = q.get("sel"), V = app.video.V;
+    if (sel === "clip" || sel === "color") app.video.select(V.p.v1[0].id);
+    if (sel === "color") app.doc.querySelector('.ph-tab[data-tab="color"]').click();
+    if (sel === "transition") app.video.select(`transition:${V.p.v1[1].id}`);
+    if (sel === "audio") app.video.select(V.p.a2[0].id);
+    if (!sel) app.video.select(null);
+    // Bez await: przy czasie wirtualnym klatki <video> mogą się nie doczekać.
+    if (q.get("demo")) app.video.seekTo(3);
     document.title = "ready";
   </script>
 </body>

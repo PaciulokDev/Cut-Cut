@@ -218,8 +218,9 @@ export function createPlayer({ compositor, getProject, srcOf = (m) => assetUrl(m
     }
   }
 
+  let bypassColor = false;
   function lutFor(c) {
-    if (isIdentity(c)) return null;
+    if (bypassColor || isIdentity(c)) return null;
     const key = colorKey(c);
     if (!compositor.hasLut(key)) compositor.lut(key, lutData(c, LUT_N), LUT_N);
     return key;
@@ -369,6 +370,14 @@ export function createPlayer({ compositor, getProject, srcOf = (m) => assetUrl(m
       master.gain.setTargetAtTime(Math.max(0, v), ctx.currentTime, 0.01);
     },
     decks,
+    /** Podgląd bez korekcji kolorów (przycisk „zobacz oryginał”). */
+    set bypassColor(v) {
+      bypassColor = !!v;
+      if (!playing) draw(getProject(), time);
+    },
+    get bypassColor() {
+      return bypassColor;
+    },
     destroy() {
       pause();
       for (const d of [...decks, ...audios.values()]) {
