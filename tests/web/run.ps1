@@ -3,13 +3,14 @@
 #   .\tests\web\run.ps1 -Test timeline   – wybrane (lista po przecinku, bez .test.js)
 #   -Gpu                                 – WebGL przez SwiftShader (testy obszaru Wideo/Zdjęcia)
 param(
-    [string]$Test = "",
+    [string[]]$Test = @(),
     [switch]$Gpu,
     [int]$TimeoutSec = 90
 )
 $ErrorActionPreference = "Stop"
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$Test = ($Test -join ",")
 if (-not $Test) {
     $Test = (Get-ChildItem (Join-Path $PSScriptRoot "*.test.js") | ForEach-Object { $_.Name -replace "\.test\.js$", "" }) -join ","
 }
