@@ -2,7 +2,8 @@
 
 import * as IO from "./io.js";
 import * as T from "./timeline.js";
-import { Player, defaultFx, EQ_BANDS, renderDoc, adoptBuffer } from "./engine.js";
+import { Player, defaultFx, EQ_BANDS, renderDoc, adoptBuffer, conform } from "./engine.js";
+import { Recorder, listInputs, micError } from "./recorder.js";
 import { normalizeDb } from "./loudness.js";
 import { WaveView, renderThumb, fmtTime } from "./wave.js";
 import { createHistory } from "./history.js";
@@ -307,6 +308,10 @@ async function openPaths(paths, { origin = null, title = null } = {}) {
 /** Pusta oś czasu, od zera. */
 function newProject() {
   if (S.busy || rec.active) return null;
+  return createProject();
+}
+
+function createProject() {
   app.activate("audio");
   const it = newItem({ name: `Nowy projekt ${++lib.projects}` });
   lib.items.push(it);
@@ -854,7 +859,9 @@ function updateChrome() {
     b.disabled = !len || !idle;
   }
   for (const id of ["#au-zoom-in", "#au-zoom-out", "#au-zoom-fit"]) $(id).disabled = !len;
-  for (const id of ["#au-new", "#au-open", "#au-open-big", "#au-new-big"]) $(id).disabled = !idle;
+  for (const id of ["#au-new", "#au-open", "#au-open-big", "#au-new-big", "#au-record-big"]) $(id).disabled = !idle;
+  el.record.disabled = S.busy || rec.active;
+  el.record.classList.toggle("active", rec.active);
   el.returnBtn.hidden = it?.origin?.kind !== "video";
   el.info.textContent = has ? `${it.name} · ${(it.rate / 1000).toLocaleString("pl-PL")} kHz · ${it.channels === 1 ? "mono" : "stereo"}` : "";
   el.info.title = it?.path ?? "";
@@ -871,9 +878,146 @@ function setCompare(on) {
 el.compare.addEventListener("pointerdown", () => setCompare(true));
 for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.compare.addEventListener(ev, () => setCompare(false));
 
-/* ============================== Nagrywanie (Task 8) ============================== */
+/* ============================== Nagrywanie ============================== */
 
-const rec = { active: false };
+const rec = { active: false, recorder: null, item: null, at: 0, deviceId: "", timer: 0 };
+const recEl = {
+  bar: $("#au-recbar"),
+  state: $("#au-rec-state"),
+  time: $("#au-rec-time"),
+  meter: $("#au-meter"),
+  mic: $("#au-mic"),
+  pause: $("#au-rec-pause"),
+};
+
+function showRecBar(text) {
+  recEl.bar.hidden = false;
+  recEl.bar.classList.toggle("paused", text !== "Nagrywanie");
+  recEl.state.textContent = text;
+  recEl.pause.querySelector("span").textContent = text === "Pauza" ? "Wznów" : "Pauza";
+  recEl.pause.querySelector("use").setAttribute("href", text === "Pauza" ? "#i-au-record" : "#i-au-pause");
+  recEl.pause.disabled = !rec.recorder;
+  $("#au-rec-stop").disabled = !rec.recorder;
+}
+
+async function fillMics(r) {
+  try {
+    const inputs = await listInputs();
+    const current = r?.stream?.getAudioTracks()[0]?.getSettings().deviceId ?? rec.deviceId;
+    recEl.mic.replaceChildren(...inputs.map((d) => new Option(d.label, d.deviceId, false, d.deviceId === current)));
+    recEl.mic.hidden = inputs.length < 2;
+  } catch {
+    recEl.mic.hidden = true;
+  }
+}
+
+/** Nagrywanie do bieżącego elementu (bez elementu – do nowego projektu), wstawiane w miejscu kursora. */
+async function startRecording() {
+  if (S.busy || rec.active) return;
+  stopPlayback(false);
+  rec.active = true;
+  showRecBar("Łączenie z mikrofonem…");
+  updateChrome();
+  const r = new Recorder();
+  try {
+    await r.start(rec.deviceId);
+  } catch (err) {
+    console.error(err);
+    rec.active = false;
+    recEl.bar.hidden = true;
+    updateChrome();
+    app.toast(micError(err), "error");
+    return;
+  }
+  let it = cur();
+  if (!it) {
+    // Projekt musi powstać i zostać aktywowany, zanim zablokujemy interfejs na czas nagrania.
+    rec.active = false;
+    it = createProject();
+    rec.active = true;
+  }
+  Object.assign(rec, { recorder: r, item: it, at: it.cursor });
+  const live = { at: it.cursor, block: 0, peaks: [] };
+  wave.live = live;
+  r.onchunk = (data, peak) => {
+    live.block = data.length * (it.rate / r.rate);
+    live.peaks.push(peak);
+    if (it.view.fitted) wave.fit(false);
+    else wave.follow(live.at + live.peaks.length * live.block);
+    wave.draw();
+  };
+  r.onlevel = (peak) => {
+    const db = 20 * Math.log10(Math.max(peak, 1e-5));
+    recEl.meter.style.width = `${clamp(((db + 60) / 60) * 100, 0, 100)}%`;
+  };
+  rec.timer = setInterval(() => {
+    const t = r.seconds;
+    recEl.time.textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${(t % 60).toFixed(1).padStart(4, "0")}`;
+  }, 100);
+  recEl.time.textContent = "00:00.0";
+  showRecBar("Nagrywanie");
+  fillMics(r);
+  updateChrome();
+}
+
+function toggleRecPause() {
+  const r = rec.recorder;
+  if (!r) return;
+  if (r.state === "recording") r.pause();
+  else r.resume();
+  showRecBar(r.state === "paused" ? "Pauza" : "Nagrywanie");
+}
+
+/** Kończy nagrywanie. keep = false – ujęcie jest odrzucane. */
+async function finishRecording(keep = true) {
+  const r = rec.recorder;
+  if (!r) return;
+  clearInterval(rec.timer);
+  const it = rec.item, at = rec.at;
+  const res = keep ? r.stop() : (r.cancel(), null);
+  Object.assign(rec, { active: false, recorder: null, item: null });
+  wave.live = null;
+  recEl.bar.hidden = true;
+  recEl.meter.style.width = "0%";
+  if (!res?.data.length) {
+    wave.fit(false);
+    afterChange(it, false);
+    return;
+  }
+  setBusy("Wstawianie nagrania…");
+  try {
+    let chs;
+    if (!it.sources.length) {
+      // Pusty projekt przejmuje częstotliwość mikrofonu (bez przeliczania).
+      it.rate = res.rate;
+      it.channels = 1;
+      chs = [res.data];
+      player.load(it);
+    } else {
+      chs = await conform([res.data], res.rate, it.rate, it.channels);
+    }
+    change((x) => {
+      const src = addSource(x, chs);
+      x.segments = T.insertAt(x.segments, at, { src, start: 0, end: chs[0].length, gain: 1 });
+      x.cursor = at + chs[0].length;
+      x.sel = null;
+    });
+  } catch (err) {
+    console.error(err);
+    app.toast(`Nie udało się wstawić nagrania: ${err?.message ?? err}`, "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
+for (const id of ["#au-record", "#au-record-big", "#au-record-blank"]) $(id).addEventListener("click", startRecording);
+recEl.pause.addEventListener("click", toggleRecPause);
+$("#au-rec-stop").addEventListener("click", () => finishRecording(true));
+$("#au-rec-cancel").addEventListener("click", () => finishRecording(false));
+recEl.mic.addEventListener("change", () => {
+  rec.deviceId = recEl.mic.value;
+  if (rec.recorder) app.toast("Wybrany mikrofon zadziała od następnego nagrania.");
+});
 
 /* ============================== Zdarzenia ============================== */
 
@@ -897,6 +1041,13 @@ const isTyping = (t) => t.matches?.("input[type=number], input[type=text], texta
 document.addEventListener("keydown", (e) => {
   if (app.current !== "audio" || root.querySelector("dialog[open]") || isTyping(e.target)) return;
   const k = e.key.toLowerCase();
+  if (rec.active) {
+    if (e.ctrlKey || e.altKey) return;
+    if (k === " ") { e.preventDefault(); if (!e.repeat) toggleRecPause(); }
+    else if (k === "enter") { e.preventDefault(); finishRecording(true); }
+    else if (k === "escape") { e.preventDefault(); finishRecording(false); }
+    return;
+  }
   if (e.ctrlKey && !e.altKey) {
     if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
@@ -917,6 +1068,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "delete" || k === "backspace") { e.preventDefault(); cutSelection(); }
   else if (k === "escape") { if (player.playing) stopPlayback(true); else select(null); }
   else if (k === "\\") setCompare(true);
+  else if (k === "r") startRecording();
   else if (k === "pageup") { e.preventDefault(); stepItem(-1); }
   else if (k === "pagedown") { e.preventDefault(); stepItem(1); }
 });

@@ -36,7 +36,9 @@ try {
     $Url = "http://127.0.0.1:$Port/tests/web/index.html?t=$Test"
     $EdgeArgs = @(
         "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-        "--autoplay-policy=no-user-gesture-required", "--user-data-dir=`"$Tmp\profile`""
+        "--autoplay-policy=no-user-gesture-required", "--user-data-dir=`"$Tmp\profile`"",
+        # Sztuczny mikrofon (ton testowy) i automatyczna zgoda – testy nagrywania.
+        "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"
     )
     if ($Gpu) { $EdgeArgs += @("--use-angle=swiftshader", "--enable-unsafe-swiftshader") } else { $EdgeArgs += "--disable-gpu" }
     $EdgeArgs += $Url

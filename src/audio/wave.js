@@ -124,14 +124,20 @@ export class WaveView {
     this.draw();
   }
 
+  /** Długość z ujęciem nagrywanym na żywo (próbki osi czasu). */
+  get fullLen() {
+    const live = this.live;
+    return this.len + (live ? live.peaks.length * live.block : 0);
+  }
+
   maxSpp() {
-    return Math.max(this.len, this.item.rate) / this.w;
+    return Math.max(this.fullLen * (this.live ? 1.1 : 1), this.item.rate) / this.w;
   }
 
   clampView() {
     const v = this.view;
     v.spp = clamp(v.spp, MIN_SPP, this.maxSpp());
-    v.start = clamp(v.start, 0, Math.max(0, this.len - v.spp * this.w));
+    v.start = clamp(v.start, 0, Math.max(0, this.fullLen - v.spp * this.w));
   }
 
   /** Dopasowuje całe nagranie do szerokości. */
