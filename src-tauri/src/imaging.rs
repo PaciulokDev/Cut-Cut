@@ -135,7 +135,7 @@ fn encode(path: &str, format: &str, (w, h): (u32, u32), data: Vec<u8>) -> Result
     img.save_with_format(path, fmt).map_err(fail)
 }
 
-fn percent_decode(s: &str) -> Result<String, String> {
+pub(crate) fn percent_decode(s: &str) -> Result<String, String> {
     let src = s.as_bytes();
     let mut out = Vec::with_capacity(src.len());
     let mut i = 0;

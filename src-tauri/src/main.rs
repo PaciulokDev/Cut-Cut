@@ -15,6 +15,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             audio::audio_load,
             audio::ffmpeg_status,
+            audio::audio_save,
+            audio::audio_denoise,
+            audio::audio_temp_path,
             imaging::load_image,
             imaging::save_image,
             segment::bg_models,
