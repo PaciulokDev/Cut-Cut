@@ -10,6 +10,8 @@ import { createCompositor } from "./gl.js";
 import { createPlayer } from "./player.js";
 import { createTimeline } from "./timeline.js";
 import { createInspector } from "./inspector.js";
+import { createOverlayEditor, overlayPanel, TOOLS } from "./overlays.js";
+import { kindDef } from "../photo/inkedit.js";
 
 const KEY = "cutcut.video.project";
 const HISTORY_MAX = 100;
@@ -63,6 +65,7 @@ export function changed(reason = "project") {
   updateHistoryButtons();
   timeline?.render();
   inspector?.render();
+  overlays?.draw();
   if (reason !== "select") {
     layoutStage();
     player?.refresh();
@@ -233,7 +236,9 @@ export async function openDialog() {
 
 /* ============================== Oś czasu i odtwarzanie ============================== */
 
-export let player = null, timeline = null, compositor = null, inspector = null;
+export let player = null, timeline = null, compositor = null, inspector = null, overlays = null;
+/** Płótno projektu → piksele CSS podglądu (płótno edycji obiektów leży na całym podglądzie). */
+const stageView = { toScreen: [1, 0, 0, 1, 0, 0], scale: 1 };
 
 /** Akcje z panelu właściwości obsługiwane przez późniejsze moduły (eksport / wysyłka dźwięku). */
 export const actions = {};
@@ -285,6 +290,9 @@ function layoutStage() {
   for (const cv of [glCanvas, inkCanvas]) {
     Object.assign(cv.style, { width: `${cw}px`, height: `${ch}px`, left: `${(bw - cw) / 2}px`, top: `${(bh - ch) / 2}px` });
   }
+  const s = cw / w;
+  stageView.toScreen = [s, 0, 0, s, (bw - cw) / 2, (bh - ch) / 2];
+  stageView.scale = s;
   const iw = Math.max(2, Math.min(w, Math.round(cw * devicePixelRatio))), ih = Math.max(2, Math.round((iw * h) / w));
   if (compositor.w !== iw || compositor.h !== ih) {
     compositor.resize(iw, ih);
@@ -293,14 +301,12 @@ function layoutStage() {
   }
 }
 
-/** Warstwa nad obrazem: obiekty T1 (moduł nakładek) i komunikat o brakującym pliku. */
-const overlayPainters = [];
-export const addOverlayPainter = (fn) => overlayPainters.push(fn);
+/** Warstwy nad obrazem: obiekty T1 (płótno edycji) i komunikat o brakującym pliku. */
 function drawOverlays(t, state = {}) {
+  overlays?.draw(t);
   const g = inkCanvas.getContext("2d");
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
-  for (const fn of overlayPainters) fn(g, t, inkCanvas.width / V.p.canvas.w);
   if (state.missing) {
     g.fillStyle = "rgba(255,180,180,.9)";
     g.font = `600 ${Math.max(12, inkCanvas.height / 22)}px "Segoe UI", sans-serif`;
@@ -382,7 +388,9 @@ function setupPlayback() {
   glCanvas.className = "vd-gl";
   inkCanvas = document.createElement("canvas");
   inkCanvas.className = "vd-ink";
-  stage.append(glCanvas, inkCanvas);
+  const editCanvas = document.createElement("canvas");
+  editCanvas.className = "vd-edit";
+  stage.prepend(glCanvas, inkCanvas, editCanvas);
   compositor = createCompositor(glCanvas);
   player = createPlayer({
     compositor,
@@ -401,6 +409,20 @@ function setupPlayback() {
     if (!player.playing) player.refresh();
   }).observe(stage);
 
+  overlays = createOverlayEditor({
+    canvas: editCanvas,
+    textarea: $("#vd-text-edit"),
+    getProject: () => V.p,
+    getTime: () => player.time,
+    view: () => stageView,
+    edit: inspEdit,
+    onSelect: (id) => {
+      if (id !== V.sel) select(id);
+    },
+    getSelected: () => V.sel,
+  });
+  buildTools();
+
   inspector = createInspector($("#vd-insp-body"), {
     getProject: () => V.p,
     getSelection: () => V.sel,
@@ -409,6 +431,7 @@ function setupPlayback() {
     getFrame: (clipId) => player.decks.find((d) => d.clipId === clipId && d.el.readyState >= 2)?.el ?? null,
     head: $("#vd-inspector .panel-head"),
   });
+  inspector.extra.t1 = (id) => overlayPanel(inspector.ui, id, { getProject: () => V.p, edit: inspEdit, onAction, editor: overlays });
 
   let dragBefore = null;
   timeline = createTimeline($("#vd-timeline"), {
@@ -448,6 +471,30 @@ function setupPlayback() {
       updateTransport();
     } else requestAnimationFrame(() => changed());
   });
+}
+
+/** Narzędzia rysowania nad podglądem: zaznaczanie + rodzaje obiektów. */
+function buildTools() {
+  const box = $("#vd-tools");
+  const items = [{ id: null, label: "Zaznaczanie (V)", icon: "i-pointer" },
+    ...TOOLS.map((id) => ({ id, label: `${kindDef(id).label}${id === "text" ? " (T)" : ""}`, icon: kindDef(id).icon }))];
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.className = "tb-icon";
+    b.dataset.tool = it.id ?? "";
+    b.title = `${it.label} – nowy obiekt pojawia się w bieżącej chwili na 3 s`;
+    if (!it.id) b.title = it.label;
+    b.innerHTML = `<svg class="ico"><use href="#${it.icon}"/></svg>`;
+    b.addEventListener("click", () => setTool(it.id));
+    box.appendChild(b);
+  }
+  setTool(null);
+}
+
+export function setTool(kind) {
+  overlays.setTool(kind);
+  V.tool = kind ?? "select";
+  for (const b of $("#vd-tools").children) b.classList.toggle("active", (b.dataset.tool || null) === (kind ?? null));
 }
 
 async function togglePlay() {
@@ -526,6 +573,9 @@ function bindUi() {
     else if (e.key === "+" || e.key === "=") timeline.setZoom(timeline.zoom * 1.25);
     else if (e.key === "-") timeline.setZoom(timeline.zoom / 1.25);
     else if (e.key === "\\" && !e.repeat) player.bypassColor = true;
+    else if (e.key === "Escape" && overlays.keyDown(e)) setTool(null);
+    else if (k === "v") setTool(null);
+    else if (k === "t") setTool("text");
     else return;
     e.preventDefault();
   });

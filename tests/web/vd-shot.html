@@ -32,7 +32,9 @@
       app.video.edit((p) => {
         if (p.v1[1]) M.setTransition(p, p.v1[1].id, "fade", 1);
         M.addOverlay(p, { t: "text", c: "#ffffff", m: [1, 0, 0, 1, 80, 80], size: 64, bold: true, bg: true, text: "Wakacje 2026" }, 1.5, 3);
-        M.addOverlay(p, { t: "arrow", c: "#ff3b30", w: 8, a: [300, 300], b: [600, 200] }, 3, 2.5);
+        const k = p.canvas.h / 1080;
+        p.t1[0].mark = { ...p.t1[0].mark, m: [1, 0, 0, 1, 40 * k, 30 * k], size: Math.round(64 * k) };
+        M.addOverlay(p, { t: "arrow", c: "#ff3b30", w: Math.round(10 * k), a: [300 * k, 700 * k], b: [900 * k, 400 * k] }, 3, 2.5);
         const music = added.find((m) => m.kind === "audio");
         if (music) M.addAudio(p, "a2", music.id, 0.5);
       });
@@ -42,9 +44,15 @@
     if (sel === "color") app.doc.querySelector('.ph-tab[data-tab="color"]').click();
     if (sel === "transition") app.video.select(`transition:${V.p.v1[1].id}`);
     if (sel === "audio") app.video.select(V.p.a2[0].id);
+    if (sel === "arrow" || sel === "textedit") {
+      // Głowica w 3 s bez czekania na klatki (czas wirtualny), obiekty T1 widoczne.
+      app.video.seekTo(3);
+      if (sel === "arrow") app.video.select(V.p.t1[1].id);
+      else app.video.overlays.startText(V.p.t1[0].id);
+    }
     if (!sel) app.video.select(null);
     // Bez await: przy czasie wirtualnym klatki <video> mogą się nie doczekać.
-    if (q.get("demo")) app.video.seekTo(3);
+    if (q.get("demo") && !["arrow", "textedit"].includes(sel)) app.video.seekTo(3);
     document.title = "ready";
   </script>
 </body>

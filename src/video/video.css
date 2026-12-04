@@ -63,6 +63,8 @@
 #vd-vol { width: 90px; }
 .vd-stage canvas { position: absolute; display: block; }
 .vd-ink { pointer-events: none; }
+.vd-stage canvas.vd-edit { left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.vd-stage .text-edit { z-index: 3; }
 .vd-timeline { grid-area: timeline; margin-top: 6px; }
 .vd-inspector { grid-area: inspector; }
 .vd-insp-body { overflow-y: auto; padding: 0 14px 16px; }
