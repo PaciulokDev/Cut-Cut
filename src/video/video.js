@@ -10,7 +10,7 @@ import { createCompositor } from "./gl.js";
 import { createPlayer } from "./player.js";
 import { createTimeline } from "./timeline.js";
 import { createInspector, canvasForFormat } from "./inspector.js";
-import { createExportDialog } from "./export.js";
+import { createExportDialog, saveFrame, saveAudio } from "./export.js";
 import { createOverlayEditor, overlayPanel, TOOLS } from "./overlays.js";
 import { kindDef } from "../photo/inkedit.js";
 
@@ -338,6 +338,7 @@ function updateTransport() {
   for (const id of ["vd-play", "vd-start", "vd-end", "vd-prev", "vd-next", "vd-split"]) $(`#${id}`).disabled = empty;
   $("#vd-delete").disabled = !V.sel;
   $("#vd-export").disabled = empty;
+  $("#vd-frame").disabled = empty;
 }
 
 export async function seekTo(t) {
@@ -537,6 +538,151 @@ const isTyping = (t) => t.closest?.("input, textarea, select, [contenteditable]"
 /** Skróty obsługiwane przez późniejsze moduły (np. eksport – Ctrl+E). */
 export const shortcuts = {};
 
+/* ============================== Menu, klatka, dźwięk ============================== */
+
+let menuEl = null;
+function closeMenu() {
+  menuEl?.remove();
+  menuEl = null;
+}
+/** Menu pod przyciskiem: items [{ act, icon, label, run }]. */
+function popMenu(anchor, items) {
+  const again = menuEl?.dataset.for === anchor.id;
+  closeMenu();
+  if (again && anchor.id) return;
+  const m = document.createElement("div");
+  m.className = "vd-menu";
+  m.setAttribute("role", "menu");
+  m.dataset.for = anchor.id ?? "";
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "vd-menu-item";
+    b.dataset.act = it.act;
+    b.setAttribute("role", "menuitem");
+    b.innerHTML = `<svg class="ico"><use href="#${it.icon}"/></svg>`;
+    b.append(it.label);
+    b.addEventListener("click", () => {
+      closeMenu();
+      it.run();
+    });
+    m.append(b);
+  }
+  document.body.append(m);
+  const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+  m.style.top = `${r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6}px`;
+  menuEl = m;
+  m.querySelector("button")?.focus();
+}
+document.addEventListener("pointerdown", (e) => {
+  if (menuEl && !menuEl.contains(e.target) && !e.target.closest?.(`#${menuEl.dataset.for || "-"}`)) closeMenu();
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (menuEl && e.key === "Escape") {
+    e.stopPropagation();
+    closeMenu();
+  }
+}, true);
+
+/** Zasłona „trwa…” nad podglądem na czas fn. */
+async function busy(text, fn) {
+  $("#vd-busy-text").textContent = text;
+  $("#vd-busy").hidden = false;
+  try {
+    return await fn();
+  } finally {
+    $("#vd-busy").hidden = true;
+  }
+}
+const ffmpegOk = () => (V.ffmpegError ? (toast(V.ffmpegError, "error"), false) : true);
+
+/** Bieżąca klatka: na pulpit, „Zapisz jako…” albo do obszaru Zdjęcia. */
+export async function exportFrame(where) {
+  if (!ffmpegOk() || !V.p.v1.length) return null;
+  player?.pause();
+  const t = player ? player.time : 0;
+  try {
+    return await busy("Zapisywanie klatki…", () => saveFrame(V.p, t, where));
+  } catch (e) {
+    toast(IO.errText(e), "error");
+    return null;
+  }
+}
+
+const audioScope = (id) => (M.findItem(V.p, id)?.track === "v1" ? { kind: "clip", id } : { kind: "item", id });
+
+function exportAudioMenu(id) {
+  const anchor = document.activeElement?.closest?.("button") ?? $("#vd-insp-body");
+  const run = (where, format) => async () => {
+    if (!ffmpegOk()) return;
+    try {
+      await busy("Zapisywanie dźwięku…", () => saveAudio(V.p, audioScope(id), where, format));
+    } catch (e) {
+      toast(IO.errText(e), "error");
+    }
+  };
+  popMenu(anchor, [
+    { act: "desktop-wav", icon: "i-desktop", label: "Na pulpit – WAV", run: run("desktop", "wav") },
+    { act: "desktop-mp3", icon: "i-desktop", label: "Na pulpit – MP3", run: run("desktop", "mp3") },
+    { act: "saveAs", icon: "i-folder", label: "Zapisz jako…", run: run("saveAs", "wav") },
+  ]);
+}
+
+/**
+ * Dźwięk klipu / elementu do obszaru Dźwięk i z powrotem. Klip z dźwiękiem w filmie najpierw
+ * traci go na rzecz elementu A1; wynik z Dźwięku podmienia źródło tego elementu. Całość to
+ * jeden krok historii; rezygnacja w Dźwięku nie zmienia projektu.
+ */
+export async function sendAudio(id) {
+  if (!ffmpegOk()) return;
+  const f = M.findItem(V.p, id);
+  if (!f || f.track === "t1") return;
+  const before = M.serialize(V.p);
+  let itemId = id, detachedNow = null;
+  if (f.track === "v1") {
+    const linked = f.item.audioDetached ? V.p.a1.find((x) => x.fromClip === id) : null;
+    if (linked) itemId = linked.id;
+    else {
+      const seq = V.p.seq;
+      const it = M.detachAudio(V.p, id);
+      if (!it) return toast("Ten klip nie ma dźwięku.", "error");
+      itemId = it.id;
+      detachedNow = { clip: id, item: it.id, seq, seqAfter: V.p.seq };
+      changed();
+    }
+  }
+  const undoDetach = () => {
+    if (!detachedNow) return;
+    const c = M.findItem(V.p, detachedNow.clip)?.item;
+    if (c) c.audioDetached = false;
+    M.removeItem(V.p, detachedNow.item);
+    if (V.p.seq === detachedNow.seqAfter) V.p.seq = detachedNow.seq;
+    changed();
+  };
+  let back = null;
+  try {
+    const r = await busy("Przygotowywanie dźwięku…", () => saveAudio(V.p, { kind: "item", id: itemId }, "audio"));
+    back = r?.result ?? null;
+  } catch (e) {
+    toast(IO.errText(e), "error");
+  }
+  if (!back?.path) return undoDetach();
+  let info;
+  try {
+    info = { ...(await IO.probe(back.path)), path: back.path };
+  } catch (e) {
+    toast(`Nie można otworzyć ${IO.fileName(back.path)}: ${IO.errText(e)}`, "error");
+    return undoDetach();
+  }
+  if (!M.findItem(V.p, itemId)) return toast("Element dźwięku został usunięty z osi czasu.", "error");
+  const m = V.p.media.find((x) => IO.samePath(x.path, back.path)) ?? M.addMedia(V.p, info);
+  M.replaceAudio(V.p, itemId, m.id);
+  commit(before);
+  prepare(m);
+  app()?.activate("video");
+}
+
 /** Okno eksportu filmu (Ctrl+E). */
 export function openExport() {
   if (V.ffmpegError) return toast(V.ffmpegError, "error");
@@ -566,6 +712,13 @@ function bindUi() {
   });
   shortcuts.export = openExport;
   $("#vd-export").addEventListener("click", openExport);
+  $("#vd-frame").addEventListener("click", (e) => popMenu(e.currentTarget, [
+    { act: "desktop", icon: "i-desktop", label: "Zapisz na pulpicie", run: () => exportFrame("desktop") },
+    { act: "saveAs", icon: "i-folder", label: "Zapisz jako…", run: () => exportFrame("saveAs") },
+    { act: "photo", icon: "i-photo", label: "Otwórz w Zdjęciach", run: () => exportFrame("photo") },
+  ]));
+  actions.exportAudio = exportAudioMenu;
+  actions.sendAudio = sendAudio;
 
   document.addEventListener("keydown", (e) => {
     if (app()?.current !== "video" || isTyping(e.target) || document.querySelector(".ws-video dialog[open]")) return;

@@ -236,3 +236,119 @@ test("okno: anulowanie eksportu", async () => {
   eq(a.doc.querySelectorAll(".toast-error").length, 0, "komunikat błędu po anulowaniu");
   a.frame.remove();
 });
+
+/* ------------------------------ Klatka i dźwięk ------------------------------ */
+
+/** Aplikacja z jednym klipem C:/film.mp4 (100 s, 25 kl./s); zapis plików rejestrowany w `log`. */
+async function fileApp(extra = {}) {
+  localStorage.removeItem("cutcut.video.project");
+  const log = { unique: [], frame: [], audio: [] };
+  const h = {
+    ...defaultHandlers(),
+    media_probe: ({ path }) => /\.wav$/.test(path)
+      ? mediaInfo(path, { duration: 3, video: false })
+      : mediaInfo(path, { duration: 100, w: 1920, h: 1080, fps: 25 }),
+    unique_path: (a) => (log.unique.push(a), `${a.dir}\\${a.stem}.${a.ext}`),
+    video_frame: ({ job }) => (log.frame.push(job), null),
+    audio_export: ({ job }) => (log.audio.push(job), null),
+    ...extra,
+  };
+  const a = await loadApp(h);
+  const [m] = await a.video.addPaths(["C:/film.mp4"]);
+  a.video.activateMedia(m.id);
+  return { a, log };
+}
+const toasts = (a) => [...a.doc.querySelectorAll("#toasts .toast")].map((t) => t.textContent);
+
+test("klatka na pulpit", async () => {
+  const { a, log } = await fileApp();
+  await a.video.seekTo(72.27);
+  q(a, "#vd-frame").click();
+  ok(q(a, ".vd-menu"), "brak menu Klatka");
+  q(a, '.vd-menu [data-act="desktop"]').click();
+  for (let i = 0; i < 30 && !log.frame.length; i++) await sleep(10);
+  eq(log.unique[0], { dir: "C:\\Users\\Test\\Desktop", stem: "film_01-12-06", ext: "png" });
+  eq(log.frame.length, 1);
+  const o = log.frame[0].output;
+  eq([o.path, o.container, o.w, o.h], ["C:\\Users\\Test\\Desktop\\film_01-12-06.png", "png", 1920, 1080]);
+  near(log.frame[0].clips[0].srcIn + o.seek, 72.27, 1e-6);
+  await sleep(0);
+  ok(toasts(a).some((t) => t.includes("Zapisano na pulpicie: film_01-12-06.png")), toasts(a).join(" | "));
+  ok(!q(a, ".vd-menu"), "menu nie zamknięte");
+  eq(a.errors, []);
+  a.frame.remove();
+});
+
+test("klatka do Zdjęć", async () => {
+  const { a, log } = await fileApp();
+  ok(typeof a.win.CutCut.openInPhoto === "function", "brak CutCut.openInPhoto");
+  let opened = null;
+  a.win.CutCut.openInPhoto = (p) => (opened = p);
+  await a.video.seekTo(1);
+  await a.video.exportFrame("photo");
+  eq(log.unique[0].dir, "C:\\Users\\Test\\AppData\\Local\\app.cutcut.editor\\handoff");
+  eq(opened, log.frame[0].output.path);
+  ok(opened.includes("\\handoff\\"), opened);
+  a.frame.remove();
+});
+
+test("dźwięk na pulpit z menu", async () => {
+  const { a, log } = await fileApp();
+  const id = a.video.V.p.v1[0].id;
+  a.video.select(id);
+  const btn = [...a.doc.querySelectorAll("#vi-clip .pbtn")].find((b) => b.textContent.includes("Eksportuj dźwięk"));
+  btn.focus();
+  btn.click();
+  q(a, '.vd-menu [data-act="desktop-mp3"]').click();
+  for (let i = 0; i < 30 && !log.audio.length; i++) await sleep(10);
+  eq(log.unique[0], { dir: "C:\\Users\\Test\\Desktop", stem: "film_dzwiek", ext: "mp3" });
+  eq([log.audio[0].output.acodec, log.audio[0].output.vcodec, log.audio[0].audio[0].path], ["mp3", null, "C:/film.mp4"]);
+  a.frame.remove();
+});
+
+test("dźwięk bez obszaru Dźwięk", async () => {
+  const { a, log } = await fileApp();
+  delete a.win.CutCut.audio;
+  const { V } = a.video;
+  const before = JSON.stringify(V.p), h0 = V.history.length;
+  await a.video.actions.sendAudio(V.p.v1[0].id);
+  eq(log.audio.length, 1, "plik nie zapisany");
+  ok(log.audio[0].output.path.includes("\\handoff\\film_dzwiek.wav"), log.audio[0].output.path);
+  ok(toasts(a).some((t) => t.includes("nie jest jeszcze gotowa") && t.includes("handoff")), toasts(a).join(" | "));
+  eq(JSON.stringify(a.video.V.p), before, "projekt zmieniony");
+  eq(V.history.length, h0);
+  a.frame.remove();
+});
+
+test("dźwięk do obszaru Dźwięk i z powrotem", async () => {
+  const { a, log } = await fileApp();
+  let asked = null;
+  a.win.CutCut.audio = { edit: async (o) => ((asked = o), { path: "C:/h/out.wav" }) };
+  const { V } = a.video;
+  const clipId = V.p.v1[0].id, h0 = V.history.length;
+  a.video.edit((p) => (p.v1[0].speed = 2));
+  await a.video.actions.sendAudio(clipId);
+  eq(asked?.title, "film.mp4");
+  ok(asked.path.endsWith("\\handoff\\film_dzwiek.wav"), asked?.path);
+  eq(log.audio[0].output.acodec, "pcm");
+  const p = a.video.V.p;
+  ok(p.v1[0].audioDetached, "klip nie odłączony");
+  eq(p.a1.length, 1);
+  const m = p.media.find((x) => x.id === p.a1[0].media);
+  eq([m?.path, m?.kind, p.a1[0].speed, p.a1[0].start, p.a1[0].in, p.a1[0].out], ["C:/h/out.wav", "audio", 1, 0, 0, 3]);
+  eq(a.video.V.history.length, h0 + 2, "jeden wpis historii na przekazanie");
+  a.video.undo();
+  eq([a.video.V.p.a1.length, a.video.V.p.v1[0].audioDetached], [0, false]);
+  a.frame.remove();
+});
+
+test("rezygnacja w Dźwięku", async () => {
+  const { a } = await fileApp();
+  a.win.CutCut.audio = { edit: async () => null };
+  const { V } = a.video;
+  const before = JSON.stringify(V.p), h0 = V.history.length;
+  await a.video.actions.sendAudio(V.p.v1[0].id);
+  eq(JSON.stringify(a.video.V.p), before, "projekt zmieniony");
+  eq(a.video.V.history.length, h0);
+  a.frame.remove();
+});

@@ -585,3 +585,80 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
     },
   };
 }
+
+/* ------------------------------ Klatka i dźwięk ------------------------------ */
+
+const toast = (msg, kind) => window.CutCut?.toast(msg, kind);
+const pad2 = (n) => String(n).padStart(2, "0");
+const joinPath = (dir, name) => `${String(dir).replace(/[\\/]+$/, "")}\\${name}`;
+
+/** Znacznik czasu do nazwy pliku: „mm-ss-ff” (ff – klatka w sekundzie). */
+export function frameStamp(t, fps) {
+  t = Math.max(0, t + 1e-6);
+  const s = Math.floor(t);
+  return `${pad2(Math.floor(s / 60))}-${pad2(s % 60)}-${pad2(Math.floor((t - s) * (fps || 30)))}`;
+}
+
+/** Katalog plików przekazywanych między obszarami (%LOCALAPPDATA%\app.cutcut.editor\handoff). */
+async function handoffDir() {
+  return joinPath(await window.__TAURI__.path.appLocalDataDir(), "handoff");
+}
+
+/** Plik docelowy: wolna nazwa na pulpicie / w handoff albo okno „Zapisz jako”. */
+async function target(where, stem, ext, filter) {
+  if (where === "saveAs") return IO.pickSave(joinPath(await IO.desktopDir(), `${stem}.${ext}`), [filter]);
+  const dir = where === "desktop" ? await IO.desktopDir() : await handoffDir();
+  return IO.uniquePath(dir, stem, ext);
+}
+
+/**
+ * Bieżąca klatka (w rozdzielczości projektu, z kolorami, przejściami i obiektami).
+ * where: "desktop" | "saveAs" | "photo" (otwiera w obszarze Zdjęcia). Zwraca ścieżkę albo null.
+ */
+export async function saveFrame(p, t, where) {
+  if (!p.v1.length) throw new Error("Oś czasu jest pusta.");
+  const first = M.mediaOf(p, p.v1[0].media);
+  const stem = `${IO.stemOf(first.path)}_${frameStamp(t, p.canvas.fps)}`;
+  const path = await target(where, stem, "png", { name: "Obraz PNG / JPG", extensions: ["png", "jpg"] });
+  if (!path) return null;
+  const container = /\.jpe?g$/i.test(path) ? "jpg" : "png";
+  await IO.exportFrame(await sliceJob(p, { container, path }, t));
+  if (where === "photo") {
+    if (window.CutCut?.openInPhoto) await window.CutCut.openInPhoto(path);
+    else toast(`Obszar Zdjęcia niedostępny. Klatkę zapisano w ${path}`, "error");
+  } else toast(where === "desktop" ? `Zapisano na pulpicie: ${IO.fileName(path)}` : `Zapisano klatkę: ${IO.fileName(path)}`);
+  return path;
+}
+
+/** Plik źródłowy zakresu dźwięku (do nazwy wyniku). */
+function scopeSource(p, scope) {
+  const id = scope.kind === "all" ? p.v1[0]?.id : scope.id;
+  const f = id && M.findItem(p, id);
+  return f ? M.mediaOf(p, f.item.media) : null;
+}
+
+/**
+ * Dźwięk zakresu (`audioJob`) do pliku. where: "desktop" | "saveAs" | "audio".
+ * „audio” – WAV do handoff i edycja w obszarze Dźwięk; wynik `{ path, result }`, gdzie
+ * result to odpowiedź `CutCut.audio.edit` ({ path } albo null). Rezygnacja z okna zapisu → null.
+ */
+export async function saveAudio(p, scope, where, format = "wav", onProgress = null) {
+  if (where === "audio") format = "wav";
+  const F = AUDIO_FORMATS[format] ?? AUDIO_FORMATS.wav;
+  const src = scopeSource(p, scope);
+  if (!src) throw new Error("Brak dźwięku do eksportu.");
+  const stem = `${IO.stemOf(src.path)}_dzwiek`;
+  const path = await target(where, stem, format, { name: `Dźwięk ${F.label}`, extensions: [format] });
+  if (!path) return null;
+  await IO.exportAudio(audioJob(p, scope, format, path), `audio-${Date.now()}`, onProgress);
+  if (where !== "audio") {
+    toast(where === "desktop" ? `Zapisano na pulpicie: ${IO.fileName(path)}` : `Zapisano dźwięk: ${IO.fileName(path)}`);
+    return { path, result: null };
+  }
+  const api = window.CutCut?.audio;
+  if (!api?.edit) {
+    toast(`Zakładka Dźwięk nie jest jeszcze gotowa. Dźwięk zapisano w ${path}`, "error");
+    return { path, result: null };
+  }
+  return { path, result: await api.edit({ path, title: IO.fileName(src.path) }) };
+}

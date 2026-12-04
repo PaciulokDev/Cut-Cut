@@ -34,7 +34,10 @@ export function installMockTauri(win, handlers = {}) {
       ask: async () => handlers.__ask?.() ?? true,
       message: async () => {},
     },
-    path: { desktopDir: async () => "C:\\Users\\Test\\Desktop" },
+    path: {
+      desktopDir: async () => "C:\\Users\\Test\\Desktop",
+      appLocalDataDir: async () => "C:\\Users\\Test\\AppData\\Local\\app.cutcut.editor",
+    },
     webview: { getCurrentWebview: () => ({ onDragDropEvent: (fn) => dropListeners.push(fn) }) },
   };
   win.__TAURI__ = tauri;

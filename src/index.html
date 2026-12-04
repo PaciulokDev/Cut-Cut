@@ -23,6 +23,8 @@
       <symbol id="i-audio-out" viewBox="0 0 24 24"><path d="M8 17V6.5l9-2v9"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="14.5" cy="13.5" r="2.5"/><path d="M15 19.5h6M18.5 17l2.5 2.5-2.5 2.5"/></symbol>
       <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M9.5 14.5l-1.8 1.8a3.3 3.3 0 0 1-4.7-4.7l2.6-2.6a3.3 3.3 0 0 1 4.2-.4"/><path d="M14.5 9.5l1.8-1.8a3.3 3.3 0 0 1 4.7 4.7l-2.6 2.6a3.3 3.3 0 0 1-4.2.4"/><path d="M4 4l3 3M20 20l-3-3M9 2.5V5M15 21.5V19"/></symbol>
       <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+      <symbol id="i-caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+      <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></symbol>
       <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M5.5 3.5l13 7.2-5.6 1.6 3.4 6.2-2.6 1.4-3.4-6.2-4.8 3.6z"/></symbol>
       <symbol id="i-skip-start" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M18 5.8v12.4a.6.6 0 0 1-.9.5L8.5 12.5a.6.6 0 0 1 0-1l8.6-6.2a.6.6 0 0 1 .9.5z"/></symbol>
       <symbol id="i-skip-end" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M6 5.8v12.4a.6.6 0 0 0 .9.5l8.6-6.2a.6.6 0 0 0 0-1L6.9 5.3a.6.6 0 0 0-.9.5z"/></symbol>
@@ -134,8 +136,8 @@
         <span class="tb-sep"></span>
         <div class="vd-tools" id="vd-tools"></div>
         <span class="tb-flex"></span>
-        <button class="tb-btn" id="vd-frame" title="Eksportuj bieżącą klatkę" disabled><svg class="ico"><use href="#i-frame"/></svg>Klatka</button>
-        <button class="tb-btn primary" id="vd-export" title="Eksportuj film (Ctrl+S)" disabled><svg class="ico"><use href="#i-export"/></svg>Eksportuj</button>
+        <button class="tb-btn" id="vd-frame" title="Zapisz bieżącą klatkę" aria-haspopup="menu" disabled><svg class="ico"><use href="#i-frame"/></svg>Klatka<svg class="ico tb-caret"><use href="#i-caret"/></svg></button>
+        <button class="tb-btn primary" id="vd-export" title="Eksportuj film (Ctrl+E)" disabled><svg class="ico"><use href="#i-export"/></svg>Eksportuj</button>
       </div>
 
       <div class="vd-preview" id="vd-preview">

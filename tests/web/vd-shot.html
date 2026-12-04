@@ -54,6 +54,7 @@
     if (!sel) app.video.select(null);
     // Bez await: przy czasie wirtualnym klatki <video> mogą się nie doczekać.
     if (q.get("demo") && !["arrow", "textedit"].includes(sel)) app.video.seekTo(3);
+    if (q.get("menu") === "frame") app.doc.querySelector("#vd-frame").click();
     const ex = q.get("export");
     if (ex) {
       h.video_encoders = () => ["h264_nvenc", "hevc_nvenc"];

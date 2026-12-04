@@ -2232,3 +2232,6 @@ setBrush(S.brush);
 setTool("move");
 syncControls();
 updateChrome();
+
+/* Inne obszary (np. klatka z obszaru Wideo) otwierają plik w Zdjęciach. */
+app.openInPhoto = (path) => openPaths([path]);
