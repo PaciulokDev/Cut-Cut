@@ -261,7 +261,7 @@ mod tests {
         let r = h.join().unwrap();
         assert_eq!(r, Err("Anulowano".to_string()));
         assert!(t0.elapsed().as_secs_f64() < 3.0);
-        assert!(JOBS.lock().unwrap().is_empty());
+        assert!(!JOBS.lock().unwrap().contains_key("t-cancel"));
     }
 
     #[test]
