@@ -323,13 +323,14 @@ test("dźwięk bez obszaru Dźwięk", async () => {
 
 test("dźwięk do obszaru Dźwięk i z powrotem", async () => {
   const { a, log } = await fileApp();
-  let asked = null;
-  a.win.CutCut.audio = { edit: async (o) => ((asked = o), { path: "C:/h/out.wav" }) };
+  let asked = null, hiddenDuringEdit = null;
+  a.win.CutCut.audio = { edit: async (o) => ((asked = o), (hiddenDuringEdit = q(a, "#vd-busy").hidden), { path: "C:/h/out.wav" }) };
   const { V } = a.video;
   const clipId = V.p.v1[0].id, h0 = V.history.length;
   a.video.edit((p) => (p.v1[0].speed = 2));
   await a.video.actions.sendAudio(clipId);
   eq(asked?.title, "film.mp4");
+  ok(hiddenDuringEdit, "zasłona „trwa…” nad podglądem w trakcie edycji w Dźwięku");
   ok(asked.path.endsWith("\\handoff\\film_dzwiek.wav"), asked?.path);
   eq(log.audio[0].output.acodec, "pcm");
   const p = a.video.V.p;
@@ -351,5 +352,21 @@ test("rezygnacja w Dźwięku", async () => {
   await a.video.actions.sendAudio(V.p.v1[0].id);
   eq(JSON.stringify(a.video.V.p), before, "projekt zmieniony");
   eq(a.video.V.history.length, h0);
+  a.frame.remove();
+});
+
+test("okno: przełączenie obszaru zamyka okno, w trakcie eksportu wraca do Wideo", async () => {
+  const a = await app({ __save: () => "C:/o.mp4", video_export: () => new Promise(() => {}) });
+  q(a, "#vd-export").click();
+  a.win.CutCut.activate("photo");
+  ok(!q(a, "#vd-export-dlg").open, "okno zostało otwarte w ukrytym obszarze");
+  a.win.CutCut.activate("video");
+  q(a, "#vd-export").click();
+  q(a, "#vx-go").click();
+  await sleep(20);
+  ok(!q(a, ".vx-progress").hidden, "eksport nie ruszył");
+  a.win.CutCut.activate("photo");
+  eq(a.win.CutCut.current, "video");
+  ok(q(a, "#vd-export-dlg").open, "okno zamknięte w trakcie eksportu");
   a.frame.remove();
 });

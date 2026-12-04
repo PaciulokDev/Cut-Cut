@@ -643,7 +643,8 @@ function scopeSource(p, scope) {
  * „audio” – WAV do handoff i edycja w obszarze Dźwięk; wynik `{ path, result }`, gdzie
  * result to odpowiedź `CutCut.audio.edit` ({ path } albo null). Rezygnacja z okna zapisu → null.
  */
-export async function saveAudio(p, scope, where, format = "wav", onProgress = null) {
+// `wrap(fn)` obejmuje samo zapisywanie pliku (np. zasłona „trwa…”) – nie czekanie na obszar Dźwięk.
+export async function saveAudio(p, scope, where, format = "wav", wrap = (fn) => fn()) {
   if (where === "audio") format = "wav";
   const F = AUDIO_FORMATS[format] ?? AUDIO_FORMATS.wav;
   const src = scopeSource(p, scope);
@@ -651,7 +652,7 @@ export async function saveAudio(p, scope, where, format = "wav", onProgress = nu
   const stem = `${IO.stemOf(src.path)}_dzwiek`;
   const path = await target(where, stem, format, { name: `Dźwięk ${F.label}`, extensions: [format] });
   if (!path) return null;
-  await IO.exportAudio(audioJob(p, scope, format, path), `audio-${Date.now()}`, onProgress);
+  await wrap(() => IO.exportAudio(audioJob(p, scope, format, path), `audio-${Date.now()}`, null));
   if (where !== "audio") {
     toast(where === "desktop" ? `Zapisano na pulpicie: ${IO.fileName(path)}` : `Zapisano dźwięk: ${IO.fileName(path)}`);
     return { path, result: null };

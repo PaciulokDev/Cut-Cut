@@ -473,6 +473,15 @@ function setupPlayback() {
     if (e.detail !== "video") {
       player.pause();
       updateTransport();
+      closeMenu();
+      // Okno modalne w ukrytym obszarze blokowałoby całą stronę (Ctrl+1/2/3 działa mimo okna).
+      const dlg = $("#vd-export-dlg");
+      if (dlg.open) {
+        if (exporter?.busy) {
+          toast("Trwa eksport filmu – poczekaj albo anuluj.");
+          app()?.activate("video");
+        } else dlg.close();
+      }
     } else requestAnimationFrame(() => changed());
   });
 }
@@ -617,7 +626,7 @@ function exportAudioMenu(id) {
   const run = (where, format) => async () => {
     if (!ffmpegOk()) return;
     try {
-      await busy("Zapisywanie dźwięku…", () => saveAudio(V.p, audioScope(id), where, format));
+      await saveAudio(V.p, audioScope(id), where, format, (fn) => busy("Zapisywanie dźwięku…", fn));
     } catch (e) {
       toast(IO.errText(e), "error");
     }
@@ -662,7 +671,7 @@ export async function sendAudio(id) {
   };
   let back = null;
   try {
-    const r = await busy("Przygotowywanie dźwięku…", () => saveAudio(V.p, { kind: "item", id: itemId }, "audio"));
+    const r = await saveAudio(V.p, { kind: "item", id: itemId }, "audio", "wav", (fn) => busy("Przygotowywanie dźwięku…", fn));
     back = r?.result ?? null;
   } catch (e) {
     toast(IO.errText(e), "error");
