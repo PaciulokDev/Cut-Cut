@@ -588,6 +588,140 @@ pub fn plan(job: &RenderJob) -> Result<Plan, String> {
     Ok(Plan { args, files, duration: total })
 }
 
+/* ------------------------------ Wykonanie ------------------------------ */
+
+use std::path::{Path, PathBuf};
+
+/// `dir\stem.ext`, a gdy zajęte – `stem (2).ext`, `stem (3).ext`…
+pub fn unique_path_in(dir: &Path, stem: &str, ext: &str) -> PathBuf {
+    let first = dir.join(format!("{stem}.{ext}"));
+    if !first.exists() {
+        return first;
+    }
+    (2..)
+        .map(|n| dir.join(format!("{stem} ({n}).{ext}")))
+        .find(|p| !p.exists())
+        .expect("nieskończony zakres")
+}
+
+/// Plik tymczasowy obok docelowego z tym samym rozszerzeniem (muxer wybiera format po nim).
+fn part_path(out: &Path) -> PathBuf {
+    let stem = out.file_stem().and_then(|s| s.to_str()).unwrap_or("wynik");
+    let ext = out.extension().and_then(|s| s.to_str()).unwrap_or("tmp");
+    out.with_file_name(format!("{stem}.part.{ext}"))
+}
+
+/// Wykonuje zadanie: zapisuje pliki pomocnicze w `tmp_root/id`, renderuje do pliku `.part`,
+/// a po sukcesie przenosi go na miejsce. Błąd lub anulowanie nie zostawia śmieci.
+pub fn execute(job: &RenderJob, id: &str, tmp_root: &Path, on_progress: impl FnMut(f64)) -> Result<(), String> {
+    let plan = plan(job)?;
+    let dir = tmp_root.join(id.replace([':', '/', '\\'], "_"));
+    let io = |e: std::io::Error| format!("Błąd zapisu plików tymczasowych: {e}");
+    std::fs::create_dir_all(&dir).map_err(io)?;
+    let result = (|| {
+        for (name, bytes) in &plan.files {
+            std::fs::write(dir.join(name), bytes).map_err(io)?;
+        }
+        let out = PathBuf::from(&job.output.path);
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("Nie można utworzyć folderu docelowego: {e}"))?;
+        }
+        let part = part_path(&out);
+        let mut args: Vec<std::ffi::OsString> = plan.args.iter().map(Into::into).collect();
+        *args.last_mut().expect("ścieżka wyjścia") = part.as_os_str().into();
+        let total = if job.output.seek.is_some() { 0.0 } else { plan.duration };
+        let r = crate::ffmpeg::run(id, &args, Some(&dir), total, on_progress);
+        match r {
+            Ok(()) => std::fs::rename(&part, &out).map_err(|e| format!("Nie można zapisać pliku: {e}")),
+            Err(e) => {
+                let _ = std::fs::remove_file(&part);
+                Err(e)
+            }
+        }
+    })();
+    let _ = std::fs::remove_dir_all(&dir);
+    result
+}
+
+/* ------------------------------ Komendy ------------------------------ */
+
+use std::sync::OnceLock;
+use tauri::{ipc::Channel, AppHandle, Manager};
+
+fn tmp_root(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("export-tmp"))
+}
+
+#[tauri::command(async)]
+pub fn video_export(app: AppHandle, job: RenderJob, id: String, on_progress: Channel<f64>) -> Result<(), String> {
+    execute(&job, &id, &tmp_root(&app)?, |p| {
+        let _ = on_progress.send(p);
+    })
+}
+
+#[tauri::command(async)]
+pub fn video_frame(app: AppHandle, job: RenderJob) -> Result<(), String> {
+    if job.output.seek.is_none() {
+        return Err("Brak czasu klatki.".into());
+    }
+    let id = format!("frame-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+    execute(&job, &id, &tmp_root(&app)?, |_| {})
+}
+
+#[tauri::command(async)]
+pub fn audio_export(app: AppHandle, job: RenderJob, id: String, on_progress: Channel<f64>) -> Result<(), String> {
+    if job.output.vcodec.is_some() {
+        return Err("Eksport dźwięku nie może zawierać obrazu.".into());
+    }
+    video_export(app, job, id, on_progress)
+}
+
+/// Kodery sprzętowe, które naprawdę działają na tym komputerze (próbne kodowanie jednej klatki).
+#[tauri::command(async)]
+pub fn video_encoders() -> Vec<String> {
+    static FOUND: OnceLock<Vec<String>> = OnceLock::new();
+    FOUND
+        .get_or_init(|| {
+            let all = ["h264_nvenc", "hevc_nvenc", "av1_nvenc", "h264_qsv", "hevc_qsv", "av1_qsv", "h264_amf", "hevc_amf", "av1_amf"];
+            all.iter()
+                .filter(|enc| {
+                    crate::ffmpeg::run_pipe(
+                        &["-hide_banner", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=256x256:d=0.1",
+                          "-frames:v", "1", "-c:v", enc, "-f", "null", "-"],
+                        None,
+                    )
+                    .is_ok()
+                })
+                .map(|s| s.to_string())
+                .collect()
+        })
+        .clone()
+}
+
+#[tauri::command]
+pub fn unique_path(dir: String, stem: String, ext: String) -> String {
+    unique_path_in(Path::new(&dir), &stem, &ext).to_string_lossy().into_owned()
+}
+
+/// Pokazuje plik w Eksploratorze.
+#[tauri::command]
+pub fn reveal_in_folder(path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{}\"", path.replace('/', "\\")))
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Ok(())
+    }
+}
+
 /* ------------------------------ Testy ------------------------------ */
 
 #[cfg(test)]
@@ -605,7 +739,7 @@ mod tests {
             fade_in: 0.0,
             fade_out: 0.0,
             fit: Fit::Fit,
-            lut: Some("LUT_3D_SIZE 2\n".into()),
+            lut: Some(identity_cube()),
             audio_detached: false,
             transition: None,
         }
@@ -908,5 +1042,152 @@ mod tests {
     #[test]
     fn rejects_empty_timeline_for_video() {
         assert!(validate(&job(vec![])).is_err());
+    }
+
+    /* ---------- Wykonanie (Task 5) ---------- */
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("cutcut-render-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn unique_path_appends_number() {
+        let d = tmp("unique");
+        std::fs::write(d.join("a.png"), b"x").unwrap();
+        std::fs::write(d.join("a (2).png"), b"x").unwrap();
+        let p = unique_path_in(&d, "a", "png");
+        assert_eq!(p, d.join("a (3).png"));
+        assert_eq!(unique_path_in(&d, "b", "png"), d.join("b.png"));
+    }
+
+    fn ff(args: &[&str]) {
+        crate::ffmpeg::run_pipe(&[&["-hide_banner", "-loglevel", "error", "-y"], args].concat(), None).unwrap();
+    }
+
+    /// Klip testowy: obraz 320x180 (+ opcjonalnie dźwięk), `secs` sekund.
+    fn make_src(dir: &std::path::Path, name: &str, secs: u32, sound: bool) -> String {
+        let p = dir.join(name);
+        let s = p.to_str().unwrap().to_string();
+        let v = format!("testsrc2=s=320x180:r=30:d={secs}");
+        let a = format!("sine=d={secs}");
+        if sound {
+            ff(&["-f", "lavfi", "-i", &v, "-f", "lavfi", "-i", &a, "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-shortest", &s]);
+        } else {
+            ff(&["-f", "lavfi", "-i", &v, "-c:v", "libx264", "-preset", "ultrafast", &s]);
+        }
+        s
+    }
+
+    const PNG_1X1: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn export_mixed_audio_and_silent() {
+        let d = tmp("mixed");
+        let mut a = clip(&make_src(&d, "a.mp4", 2, true), 2.0);
+        a.lut = None;
+        let mut b = clip(&make_src(&d, "b.mp4", 2, false), 2.0);
+        b.has_audio = false;
+        b.transition = trans("fade", 0.5);
+        let mut j = job(vec![a, b]);
+        j.overlays.push(JOverlay { png: PNG_1X1.into(), start: 0.5, end: 1.5, fade: 0.0 });
+        j.output.w = 640;
+        j.output.h = 360;
+        j.output.path = d.join("out.mp4").to_str().unwrap().into();
+        let mut last = 0.0;
+        execute(&j, "t-mixed", &d.join("tmp"), |p| last = p).unwrap();
+        let m = crate::media::probe_file(std::path::Path::new(&j.output.path)).unwrap();
+        assert!((m.duration - 3.5).abs() < 0.1, "{}", m.duration);
+        let v = m.video.unwrap();
+        assert_eq!((v.w, v.h), (640, 360));
+        assert!(m.audio.is_some());
+        assert!(last > 0.9, "{last}");
+        assert!(!d.join("tmp").join("t-mixed").exists(), "katalog zadania nie został usunięty");
+    }
+
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn export_unicode_paths() {
+        let d = tmp("uni").join("ółć ę");
+        std::fs::create_dir_all(&d).unwrap();
+        let mut j = job(vec![clip(&make_src(&d, "źródło ł.mp4", 1, true), 1.0)]);
+        j.output.w = 320;
+        j.output.h = 180;
+        j.output.path = d.join("wynik ż.mp4").to_str().unwrap().into();
+        execute(&j, "t-uni", &d.join("tmp"), |_| {}).unwrap();
+        assert!(std::path::Path::new(&j.output.path).is_file());
+    }
+
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn export_cancel_removes_partial() {
+        let d = tmp("cancel");
+        let src = make_src(&d, "a.mp4", 1, true);
+        let mut c = clip(&src, 1.0);
+        c.speed = 0.25;
+        let mut j = job(vec![c.clone(), c.clone(), c.clone(), c]);
+        j.output.vcodec = Some("h265".into());
+        j.output.quality = 100;
+        j.output.path = d.join("out.mp4").to_str().unwrap().into();
+        let jj = j.clone();
+        let dd = d.clone();
+        let h = std::thread::spawn(move || execute(&jj, "t-cancel-exp", &dd.join("tmp"), |_| {}));
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        assert!(crate::ffmpeg::cancel("t-cancel-exp"));
+        assert_eq!(h.join().unwrap(), Err("Anulowano".to_string()));
+        let left: Vec<_> = std::fs::read_dir(&d).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name()).collect();
+        assert!(!left.iter().any(|n| n.to_string_lossy().starts_with("out")), "{left:?}");
+    }
+
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn frame_png_has_canvas_size() {
+        let d = tmp("frame");
+        let mut j = job(vec![clip(&make_src(&d, "a.mp4", 2, false), 2.0)]);
+        j.clips[0].has_audio = false;
+        j.clips[0].lut = Some(identity_cube());
+        j.output = Output { container: "png".into(), vcodec: Some("png".into()), acodec: None, w: 320, h: 180, seek: Some(1.0), path: d.join("k.png").to_str().unwrap().into(), ..output() };
+        execute(&j, "t-frame", &d.join("tmp"), |_| {}).unwrap();
+        let img = image::open(d.join("k.png")).unwrap();
+        assert_eq!((img.width(), img.height()), (320, 180));
+    }
+
+    fn identity_cube() -> String {
+        let mut s = String::from("LUT_3D_SIZE 2\n");
+        for b in 0..2 { for g in 0..2 { for r in 0..2 { s.push_str(&format!("{r} {g} {b}\n")); } } }
+        s
+    }
+
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn presets_codecs_smoke() {
+        let d = tmp("codecs");
+        let src = make_src(&d, "a.mp4", 1, true);
+        let cases: &[(&str, &str, Option<&str>)] = &[
+            ("mp4", "h264", Some("aac")), ("mp4", "h265", Some("mp3")), ("mp4", "av1", Some("opus")),
+            ("mov", "prores", Some("pcm")), ("mkv", "vp9", Some("flac")), ("webm", "vp9", Some("opus")),
+            ("webm", "av1", Some("opus")), ("gif", "gif", None), ("jpg", "mjpeg", None),
+        ];
+        for (k, (cont, v, a)) in cases.iter().enumerate() {
+            let mut c = clip(&src, 0.5);
+            c.lut = Some(identity_cube());
+            let mut j = job(vec![c]);
+            j.output = Output {
+                container: cont.to_string(), vcodec: Some(v.to_string()), acodec: a.map(String::from),
+                w: 320, h: 180, seek: if *cont == "jpg" { Some(0.2) } else { None },
+                path: d.join(format!("o{k}.{cont}")).to_str().unwrap().into(), ..output()
+            };
+            execute(&j, &format!("t-codec-{k}"), &d.join("tmp"), |_| {}).unwrap_or_else(|e| panic!("{cont}/{v}: {e}"));
+            assert!(std::fs::metadata(&j.output.path).unwrap().len() > 0, "{cont}/{v}");
+        }
+        // Tylko dźwięk.
+        for (k, (cont, a)) in [("wav", "pcm"), ("mp3", "mp3"), ("m4a", "aac"), ("flac", "flac"), ("opus", "opus")].iter().enumerate() {
+            let mut j = job(vec![clip(&src, 0.5)]);
+            j.output = Output { container: cont.to_string(), vcodec: None, acodec: Some(a.to_string()), path: d.join(format!("a{k}.{cont}")).to_str().unwrap().into(), ..output() };
+            execute(&j, &format!("t-aud-{k}"), &d.join("tmp"), |_| {}).unwrap_or_else(|e| panic!("{cont}: {e}"));
+        }
     }
 }
