@@ -115,6 +115,100 @@ pub fn parse_audio_stream(stderr: &str) -> Option<(u32, u32)> {
     Some((rate, channels))
 }
 
+/* ------------------------- Długie zadania: postęp i anulowanie ------------------------- */
+
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::path::Path;
+use std::sync::{Arc, LazyLock, Mutex};
+
+type Shared = Arc<Mutex<std::process::Child>>;
+
+/// Uruchomione zadania (eksport, kopia robocza) – do anulowania i sprzątania przy wyjściu.
+static JOBS: LazyLock<Mutex<HashMap<String, Shared>>> = LazyLock::new(Default::default);
+
+/// Sekundy wyniku z linii `-progress` (`out_time_us`, a także `out_time_ms`, które też jest w µs).
+pub fn parse_progress(line: &str) -> Option<f64> {
+    let v = line.strip_prefix("out_time_us=").or_else(|| line.strip_prefix("out_time_ms="))?;
+    v.trim().parse::<i64>().ok().map(|us| us.max(0) as f64 / 1e6)
+}
+
+/// Uruchamia długie zadanie FFmpeg. Postęp (0..1) wg `total_secs`; `cancel(job_id)` przerywa.
+/// Proces startuje w `cwd` (pliki pomocnicze adresowane względnie).
+pub fn run(
+    job_id: &str,
+    args: &[OsString],
+    cwd: Option<&Path>,
+    total_secs: f64,
+    mut on_progress: impl FnMut(f64),
+) -> Result<(), String> {
+    use std::io::BufRead;
+    let mut cmd = command()?;
+    cmd.args(["-hide_banner", "-nostdin", "-nostats", "-progress", "pipe:1", "-y"])
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(dir) = cwd {
+        cmd.current_dir(dir);
+    }
+    let mut child = cmd.spawn().map_err(|e| format!("Nie można uruchomić FFmpeg: {e}"))?;
+    let stdout = child.stdout.take().expect("stdout");
+    let mut err_pipe = child.stderr.take().expect("stderr");
+    let child: Shared = Arc::new(Mutex::new(child));
+    JOBS.lock().unwrap().insert(job_id.to_string(), child.clone());
+
+    let reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = err_pipe.read_to_string(&mut s);
+        s
+    });
+    for line in std::io::BufReader::new(stdout).lines().map_while(Result::ok) {
+        if let Some(t) = parse_progress(&line) {
+            if total_secs > 0.0 {
+                on_progress((t / total_secs).clamp(0.0, 1.0));
+            }
+        } else if line == "progress=end" {
+            on_progress(1.0);
+        }
+    }
+    let status = child.lock().unwrap().wait().map_err(|e| e.to_string());
+    let cancelled = JOBS.lock().unwrap().remove(job_id).is_none();
+    let stderr = reader.join().unwrap_or_default();
+    if cancelled {
+        return Err("Anulowano".into());
+    }
+    if !status?.success() {
+        return Err(format!("FFmpeg: {}", tail(&stderr)));
+    }
+    Ok(())
+}
+
+/// Przerywa zadanie. `false`, gdy już się zakończyło.
+pub fn cancel(job_id: &str) -> bool {
+    let job = JOBS.lock().unwrap().remove(job_id);
+    match job {
+        Some(c) => {
+            let _ = c.lock().unwrap().kill();
+            true
+        }
+        None => false,
+    }
+}
+
+/// Zabija wszystkie zadania – przy zamykaniu programu.
+pub fn kill_all() {
+    let jobs: Vec<Shared> = JOBS.lock().unwrap().drain().map(|(_, c)| c).collect();
+    for c in jobs {
+        let _ = c.lock().unwrap().kill();
+    }
+}
+
+#[tauri::command]
+pub fn ffmpeg_cancel(id: String) -> bool {
+    cancel(&id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,6 +229,56 @@ mod tests {
     fn parse_surround() {
         let s = "  Stream #0:1(und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, 5.1, fltp (default)";
         assert_eq!(parse_audio_stream(s), Some((48000, 2)));
+    }
+
+    #[test]
+    fn progress_parses_us() {
+        assert_eq!(parse_progress("out_time_us=1500000"), Some(1.5));
+    }
+
+    #[test]
+    fn progress_parses_ms_key_as_us() {
+        assert_eq!(parse_progress("out_time_ms=2000000"), Some(2.0));
+    }
+
+    #[test]
+    fn progress_ignores_na() {
+        assert_eq!(parse_progress("out_time_us=N/A"), None);
+        assert_eq!(parse_progress("frame=12"), None);
+    }
+
+    fn lavfi(src: &str) -> Vec<std::ffi::OsString> {
+        ["-f", "lavfi", "-i", src, "-f", "null", "-"].iter().map(|s| s.into()).collect()
+    }
+
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn cancel_kills_and_reports() {
+        let t0 = std::time::Instant::now();
+        let h = std::thread::spawn(|| run("t-cancel", &lavfi("testsrc2=d=600:s=1280x720"), None, 600.0, |_| {}));
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(cancel("t-cancel"));
+        let r = h.join().unwrap();
+        assert_eq!(r, Err("Anulowano".to_string()));
+        assert!(t0.elapsed().as_secs_f64() < 3.0);
+        assert!(JOBS.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn run_reports_progress() {
+        let mut last = 0.0;
+        run("t-progress", &lavfi("testsrc2=d=3:s=320x180"), None, 3.0, |p| last = p).unwrap();
+        assert!(last >= 0.95, "{last}");
+    }
+
+    #[test]
+    #[ignore = "wymaga CUTCUT_FFMPEG"]
+    fn run_error_has_message() {
+        let args: Vec<std::ffi::OsString> = ["-i", "nie-ma-takiego-pliku.mp4", "-f", "null", "-"].iter().map(|s| s.into()).collect();
+        let e = run("t-err", &args, None, 1.0, |_| {}).unwrap_err();
+        assert!(e.starts_with("FFmpeg: "), "{e}");
+        assert!(e.contains("nie-ma-takiego-pliku"), "{e}");
     }
 
     #[test]

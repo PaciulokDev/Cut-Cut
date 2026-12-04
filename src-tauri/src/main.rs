@@ -16,12 +16,19 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             audio::audio_load,
             audio::ffmpeg_status,
+            ffmpeg::ffmpeg_cancel,
             imaging::load_image,
             imaging::save_image,
             segment::bg_models,
             segment::download_bg_model,
             segment::remove_background,
         ])
-        .run(tauri::generate_context!())
-        .expect("błąd podczas uruchamiania Cut Cut");
+        .build(tauri::generate_context!())
+        .expect("błąd podczas uruchamiania Cut Cut")
+        .run(|_, event| {
+            // Zamknięcie programu przerywa eksport i inne zadania FFmpeg.
+            if let tauri::RunEvent::Exit = event {
+                ffmpeg::kill_all();
+            }
+        });
 }
