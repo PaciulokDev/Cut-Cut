@@ -6,6 +6,7 @@ import { Renderer } from "./renderer.js";
 import { healStroke, pasteRegion } from "./heal.js";
 import * as IO from "./io.js";
 import * as Ink from "./ink.js";
+import * as IE from "./inkedit.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -556,27 +557,7 @@ async function finishHeal() {
 
 /* ============================== Rysowanie i tekst ============================== */
 
-const INK_KINDS = [
-  { id: "pen", label: "Pisak", icon: "i-pen", min: 1, max: 40, def: 6, c: "#ff3b30",
-    hint: "Rysuj, przytrzymując lewy przycisk myszy." },
-  { id: "marker", label: "Zakreślacz", icon: "i-marker", min: 6, max: 120, def: 28, c: "#ffd60a",
-    hint: "Półprzezroczysty – do podkreślania i wyróżniania." },
-  { id: "line", label: "Linia", icon: "i-line", min: 1, max: 40, def: 5, c: "#ff3b30",
-    hint: "Przeciągnij od początku do końca. Shift – kąt co 45°." },
-  { id: "arrow", label: "Strzałka", icon: "i-arrow", min: 1, max: 40, def: 6, c: "#ff3b30",
-    hint: "Przeciągnij w stronę, którą ma wskazywać grot. Shift – kąt co 45°." },
-  { id: "rect", label: "Prostokąt", icon: "i-rect", min: 1, max: 40, def: 5, c: "#ff3b30",
-    hint: "Przeciągnij po przekątnej. Shift – kwadrat." },
-  { id: "ellipse", label: "Elipsa", icon: "i-ellipse", min: 1, max: 40, def: 5, c: "#ff3b30",
-    hint: "Przeciągnij po przekątnej. Shift – koło." },
-  { id: "text", label: "Tekst", icon: "i-text", min: 10, max: 160, def: 40, c: "#ffffff",
-    hint: "Kliknij zdjęcie i pisz. Enter – gotowe, Shift+Enter – nowa linia. Przeciągnij tekst, aby go przesunąć; kliknij, aby poprawić." },
-  { id: "eraser", label: "Gumka", icon: "i-eraser", min: 8, max: 120, def: 30,
-    hint: "Usuwa w całości pociągnięcia, kształty i teksty, których dotknie." },
-];
-const SWATCHES = ["#ffffff", "#111111", "#ff3b30", "#ff9500", "#ffd60a", "#34c759", "#0a84ff", "#bf5af2"];
-const kindDef = (id) => INK_KINDS.find((k) => k.id === id);
-const r2 = (v) => Math.round(v * 100) / 100;
+const { INK_KINDS, SWATCHES, kindDef, r2, OBJ_TYPES, ROTATABLE, normDeg, snapEnd } = IE;
 
 const ink = (() => {
   const st = { kind: "pen", styles: {}, };
@@ -601,7 +582,6 @@ const inkKind = () => (S.tool === "text" ? "text" : ink.kind);
 const inkStyle = () => ink.styles[inkKind()];
 
 /* Obiekty (linie, strzałki, kształty, tekst) można zaznaczać, przesuwać i skalować w dowolnym momencie. */
-const OBJ_TYPES = new Set(["line", "arrow", "rect", "ellipse", "text"]);
 const freehand = () => S.tool === "draw" && ["pen", "marker", "eraser"].includes(ink.kind);
 const selMark = () => {
   const m = S.sel >= 0 ? S.p.marks?.[S.sel] : null;
@@ -712,20 +692,8 @@ function afterMarks() {
   requestRender();
 }
 
-/** Lokalny układ „prosto względem ekranu” zaczepiony w punkcie base (bx, by). */
-function localFrame(bx, by) {
-  const m = G.inv(baseToS());
-  return [m[0], m[1], m[2], m[3], r2(bx), r2(by)];
-}
-
-/** Punkt końcowy w przestrzeni straight z przyciąganiem do 45° (Shift). */
-function snapEnd(s0, s1, shift) {
-  if (!shift) return s1;
-  const dx = s1[0] - s0[0], dy = s1[1] - s0[1];
-  const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
-  const len = Math.hypot(dx, dy);
-  return [s0[0] + Math.cos(a) * len, s0[1] + Math.sin(a) * len];
-}
+const localFrame = (bx, by) => IE.localFrame(bx, by, baseToS());
+const toScreen = () => G.mul(viewM(), baseToS());
 
 function startInk(pt) {
   const kind = ink.kind, st = ink.styles[kind];
@@ -772,11 +740,8 @@ function moveInk(d, e) {
 }
 
 function endInk(d) {
-  const m = d.mark, tiny = 2 / S.view.scale;
-  const degenerate =
-    ((m.t === "line" || m.t === "arrow") && Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) < tiny) ||
-    ((m.t === "rect" || m.t === "ellipse") && (Math.abs(m.sw) < tiny || Math.abs(m.sh) < tiny));
-  if (degenerate) S.p.marks = S.p.marks.filter((x) => x !== m);
+  const m = d.mark;
+  if (IE.isDegenerate(m, 2 / S.view.scale)) S.p.marks = S.p.marks.filter((x) => x !== m);
   else if (OBJ_TYPES.has(m.t)) S.sel = S.p.marks.indexOf(m);
   commit(d.before);
   afterMarks();
@@ -806,76 +771,13 @@ function objectAt(pt) {
   return -1;
 }
 
-/** Lokalny prostokąt obiektu (kształt lub tekst). */
-function objBox(m) {
-  if (m.t === "text") {
-    const b = Ink.textBox(m);
-    return { x0: b.x, y0: b.y, x1: b.x + Math.max(b.w, m.size * 0.6), y1: b.y + b.h };
-  }
-  return { x0: Math.min(0, m.sw), y0: Math.min(0, m.sh), x1: Math.max(0, m.sw), y1: Math.max(0, m.sh) };
-}
-
-/** Uchwyty zaznaczonego obiektu w pikselach ekranu: [{ id, x, y }]. */
-function objHandles(m) {
-  const toScr = G.mul(viewM(), baseToS());
-  if (m.t === "line" || m.t === "arrow") {
-    return [["a", m.a], ["b", m.b]].map(([id, p]) => {
-      const [x, y] = G.apply(toScr, ...p);
-      return { id, x, y };
-    });
-  }
-  const M = G.mul(toScr, m.m);
-  const b = objBox(m), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
-  const pts = { nw: [b.x0, b.y0], ne: [b.x1, b.y0], se: [b.x1, b.y1], sw: [b.x0, b.y1] };
-  if (m.t !== "text") Object.assign(pts, { n: [mx, b.y0], e: [b.x1, my], s: [mx, b.y1], w: [b.x0, my] });
-  return Object.entries(pts).map(([id, [x, y]]) => {
-    const [sx, sy] = G.apply(M, x, y);
-    return { id, x: sx, y: sy };
-  });
-}
-
-const ROTATABLE = new Set(["rect", "ellipse", "text"]);
-const normDeg = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
-
-/** Środek obiektu w przestrzeni straight. */
-function objCenterS(m) {
-  const b = objBox(m);
-  return G.apply(G.mul(baseToS(), m.m), (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
-}
-
-/** Kąt obiektu względem ekranu (stopnie). */
-const objAngle = (m) => {
-  const ms = G.mul(baseToS(), m.m);
-  return (Math.atan2(ms[1], ms[0]) * 180) / Math.PI;
-};
-
-/** Obraca m0 o `deg` wokół jego środka; wynik zapisuje w m.m. */
-function rotateMark(m, m0, deg) {
-  const B = baseToS();
-  const [cx, cy] = objCenterS(m0);
-  const R = G.mul(G.translate(cx, cy), G.mul(G.rotate((deg * Math.PI) / 180), G.translate(-cx, -cy)));
-  const n = G.mul(G.inv(B), G.mul(R, G.mul(B, m0.m)));
-  m.m = n.map((v, i) => (i < 4 ? Math.round(v * 1e6) / 1e6 : r2(v)));
-}
-
-/** Uchwyt obrotu: nad środkiem górnej krawędzi (w kierunku „góry” obiektu). */
-function rotHandle(m) {
-  if (!ROTATABLE.has(m.t)) return null;
-  const M = G.mul(G.mul(viewM(), baseToS()), m.m);
-  const b = objBox(m), mx = (b.x0 + b.x1) / 2;
-  const [tx, ty] = G.apply(M, mx, b.y0);
-  const [bx, by] = G.apply(M, mx, b.y1);
-  const len = Math.hypot(tx - bx, ty - by) || 1;
-  const ux = (tx - bx) / len, uy = (ty - by) / len;
-  return { id: "rot", x: tx + ux * 26, y: ty + uy * 26, fx: tx, fy: ty };
-}
-
-function handleAt(m, pt) {
-  const r = rotHandle(m);
-  if (r && Math.hypot(r.x - pt[0], r.y - pt[1]) <= 9) return r;
-  for (const h of objHandles(m)) if (Math.hypot(h.x - pt[0], h.y - pt[1]) <= 8) return h;
-  return null;
-}
+const objBox = IE.objBox;
+const objHandles = (m) => IE.objHandles(m, toScreen());
+const objCenterS = (m) => IE.objCenter(m, baseToS());
+const objAngle = (m) => IE.objAngle(m, baseToS());
+const rotateMark = (m, m0, deg) => IE.rotateMark(m, m0, deg, baseToS());
+const rotHandle = (m) => IE.rotHandle(m, toScreen());
+const handleAt = (m, pt) => IE.handleAt(m, pt, toScreen());
 
 const ROT_CURSOR = (() => {
   const arc = "M18.5 12a6.5 6.5 0 1 1-1.9-4.6", head = "M17.5 3.5v4.5H13";
@@ -889,14 +791,7 @@ function setSelAngle(deg, live = false) {
   syncControls();
 }
 
-/** Kursor zmiany rozmiaru zgodny z kierunkiem uchwytu na ekranie. */
-function handleCursor(m, h) {
-  if (m.t === "line" || m.t === "arrow") return "move";
-  const hs = objHandles(m);
-  const cx = hs.reduce((a, p) => a + p.x, 0) / hs.length, cy = hs.reduce((a, p) => a + p.y, 0) / hs.length;
-  const a = ((Math.atan2(h.y - cy, h.x - cx) * 180) / Math.PI + 180) % 180;
-  return a < 22.5 || a >= 157.5 ? "ew-resize" : a < 67.5 ? "nwse-resize" : a < 112.5 ? "ns-resize" : "nesw-resize";
-}
+const handleCursor = (m, h) => IE.handleCursor(m, h, toScreen());
 
 function inkPointerDown(pt, shift) {
   if (S.textEdit) {
@@ -942,64 +837,12 @@ function moveObject(d, pt) {
   if (!d.moved && Math.hypot(pt[0] - d.startPt[0], pt[1] - d.startPt[1]) > 3) d.moved = true;
   if (!d.moved) return;
   const [bx, by] = screenToBase(...pt);
-  const dx = bx - d.start[0], dy = by - d.start[1];
-  const m = S.p.marks[d.idx], m0 = d.m0;
-  if (m.a) {
-    m.a = [r2(m0.a[0] + dx), r2(m0.a[1] + dy)];
-    m.b = [r2(m0.b[0] + dx), r2(m0.b[1] + dy)];
-  } else {
-    m.m[4] = r2(m0.m[4] + dx);
-    m.m[5] = r2(m0.m[5] + dy);
-  }
+  IE.moveMark(S.p.marks[d.idx], d.m0, bx - d.start[0], by - d.start[1]);
   requestRender();
 }
 
 function resizeObject(d, pt, shift) {
-  const m = S.p.marks[d.idx], m0 = d.m0, h = d.handle;
-  const toBase = G.inv(baseToS());
-  if (m.t === "line" || m.t === "arrow") {
-    const other = h === "a" ? m0.b : m0.a;
-    const s1 = snapEnd(G.apply(baseToS(), ...other), screenToS(...pt), shift);
-    m[h] = G.apply(toBase, ...s1).map(r2);
-    requestRender();
-    return;
-  }
-  const [lx, ly] = G.apply(G.inv(m0.m), ...screenToBase(...pt));
-  const b = objBox(m0);
-  if (m.t === "text") {
-    // Skalowanie tekstu względem przeciwległego narożnika.
-    const ax = h.includes("w") ? b.x1 : b.x0, ay = h.includes("n") ? b.y1 : b.y0;
-    const cx = h.includes("w") ? b.x0 : b.x1, cy = h.includes("n") ? b.y0 : b.y1;
-    const vx = cx - ax, vy = cy - ay;
-    let k = ((lx - ax) * vx + (ly - ay) * vy) / (vx * vx + vy * vy);
-    k = Math.max(k, 4 / (m0.size * S.view.scale));
-    m.size = r2(m0.size * k);
-    const [ox, oy] = G.apply(m0.m, ax - k * ax, ay - k * ay);
-    m.m = [m0.m[0], m0.m[1], m0.m[2], m0.m[3], r2(ox), r2(oy)];
-  } else {
-    let { x0, y0, x1, y1 } = b;
-    if (h.includes("w")) x0 = lx;
-    if (h.includes("e")) x1 = lx;
-    if (h.includes("n")) y0 = ly;
-    if (h.includes("s")) y1 = ly;
-    if (shift && h.length === 2) {
-      // Narożnik z Shift – zachowanie proporcji.
-      const r = (b.x1 - b.x0) / (b.y1 - b.y0 || 1);
-      const w = x1 - x0, hh = y1 - y0;
-      if (Math.abs(w) / r > Math.abs(hh)) {
-        const nh = (Math.sign(hh) || 1) * Math.abs(w) / r;
-        if (h.includes("n")) y0 = y1 - nh; else y1 = y0 + nh;
-      } else {
-        const nw = (Math.sign(w) || 1) * Math.abs(hh) * r;
-        if (h.includes("w")) x0 = x1 - nw; else x1 = x0 + nw;
-      }
-    }
-    const nx0 = Math.min(x0, x1), ny0 = Math.min(y0, y1);
-    const [ox, oy] = G.apply(m0.m, nx0, ny0);
-    m.m = [m0.m[0], m0.m[1], m0.m[2], m0.m[3], r2(ox), r2(oy)];
-    m.sw = r2(Math.abs(x1 - x0));
-    m.sh = r2(Math.abs(y1 - y0));
-  }
+  IE.resizeMark(S.p.marks[d.idx], d.m0, d.handle, screenToBase(...pt), shift, baseToS(), S.view.scale);
   requestRender();
 }
 
