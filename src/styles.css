@@ -363,27 +363,10 @@ body.no-native .window-controls { display: none; }
     repeating-conic-gradient(#15171c 0 25%, #101216 0 50%) 0 0 / 24px 24px;
 }
 
-/* ---- Dźwięk ---- */
+/* ---- Dźwięk (szczegóły w audio/audio.css) ---- */
 .ws-audio {
-  grid-template-columns: 1fr 280px;
-  grid-template-rows: 1fr 64px;
-  grid-template-areas:
-    "wave effects"
-    "transport transport";
-}
-.area-wave      { grid-area: wave; }
-.area-effects   { grid-area: effects; }
-.area-transport { grid-area: transport; }
-.wave {
-  background:
-    linear-gradient(var(--border) 0 0) 0 50% / 100% 1px no-repeat,
-    #0b0c0f;
-}
-.transport { display: flex; align-items: center; justify-content: center; }
-.time {
-  font: 500 18px/1 "Cascadia Mono", Consolas, monospace;
-  color: var(--muted);
-  letter-spacing: .5px;
+  grid-template-columns: 1fr 290px;
+  grid-template-areas: "main fx";
 }
 
 /* ============ Pasek stanu ============ */

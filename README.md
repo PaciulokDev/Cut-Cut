@@ -27,17 +27,29 @@ src/                 interfejs – bez bundlera
     export.js        presety, opis zadania FFmpeg (film, klatka, dźwięk), okno eksportu
     gallery.js       dolny pasek plików
     io.js            wywołania Rust (FFmpeg, okna plików)
+  audio/             obszar „Dźwięk”
+    audio.js         kontroler: biblioteka, historia, panel efektów, nagrywanie, eksport, API dla Wideo
+    timeline.js      oś czasu jako lista segmentów nad niezmiennymi źródłami (cięcie, wstawianie)
+    engine.js        Web Audio: odtwarzanie, przejścia, korektor, render eksportu (OfflineAudioContext)
+    wave.js          fala, linijka, zoom, zaznaczenie, uchwyty przejść
+    loudness.js      szczyt i LUFS (BS.1770) do normalizacji
+    history.js       cofanie/ponawianie (migawki stanu)
+    recorder.js      mikrofon: surowe PCM przez AudioWorklet (recorder-worklet.js), pauza
+    io.js            wywołania Rust, formaty eksportu, okna plików
 src-tauri/src/
   ffmpeg.rs          uruchamianie FFmpeg: postęp, anulowanie, sprzątanie przy zamknięciu
   media.rs           opis pliku (ffprobe), miniatury, fala dźwięku, kopia robocza do podglądu
   render.rs          eksport: oś czasu → graf filtrów FFmpeg (czysta funkcja `plan`)
   imaging.rs         wczytywanie/zapis obrazów (komendy load_image, save_image)
+  ffmpeg.rs          wspólne uruchamianie FFmpeg (lokalizacja, potoki stdin/stdout, opis pliku)
+  audio.rs           dekodowanie, zapis i odszumianie dźwięku przez FFmpeg
   wic.rs             dekodowanie kodekami Windows (HEIC, RAW, AVIF, JXR…)
   segment.rs         usuwanie tła – modele AI przez ONNX Runtime, pobieranie modeli
   matte.rs           dopracowanie maski: filtr prowadzony + odzyskiwanie koloru krawędzi
 src-tauri/redist/
   DirectML.dll       dołączany do instalatora (obliczenia AI na karcie graficznej)
-  ffmpeg.exe         dołączany do instalatora (scripts/get-ffmpeg.ps1, poza repozytorium)
+  ffmpeg.exe         FFmpeg 9.1 (pobiera scripts/get-ffmpeg.ps1, nie jest w repozytorium)
+  FFMPEG-LICENSE.txt licencja FFmpeg dołączana do instalatora
 tests/web/           testy interfejsu w headless Edge (run.ps1, parity.ps1, shot.ps1)
 ```
 
@@ -78,7 +90,7 @@ z tego samego opisu osi. `tests/web/parity.ps1` porównuje klatki z obu dróg.
 
 ### FFmpeg i licencja
 
-Obszar Wideo używa FFmpeg 9.1 (kompilacja „essentials” Gyan Doshi, GPLv3) uruchamianego jako
+Obszary Wideo i Dźwięk używają FFmpeg 9.1 (kompilacja „essentials” Gyan Doshi, GPLv3) uruchamianego jako
 osobny program – `ffmpeg.exe` leży obok `cut-cut.exe`. Pobranie przed pierwszą kompilacją:
 
 ```powershell
@@ -89,7 +101,7 @@ Instalator dołącza `ffmpeg.exe` i tekst licencji GPLv3 (`FFMPEG-LICENSE.txt`).
 instalator, trzeba też udostępnić źródła tej kompilacji FFmpeg – są na
 [ffmpeg.org](https://ffmpeg.org/download.html) i w wydaniu
 [GyanD/codexffmpeg 9.1](https://github.com/GyanD/codexffmpeg/releases/tag/9.1).
-Bez `ffmpeg.exe` obszar Wideo pokazuje komunikat, a Zdjęcia działają normalnie.
+Bez `ffmpeg.exe` Wideo i Dźwięk pokazują komunikat, a Zdjęcia działają normalnie.
 `CUTCUT_FFMPEG` wskazuje inny plik `ffmpeg.exe` (testy, wersja deweloperska).
 
 ## Formaty zdjęć
@@ -137,6 +149,31 @@ strzałka, prostokąt, elipsa, tekst (pogrubienie, tło pod tekstem) i gumka; 8 
 - Podgląd rysuje je na osobnym płótnie 2D nad WebGL; eksport i miniatury nakładają je
   na wyrenderowane piksele (`compositeMarks`), więc korekty i filtry ich nie zmieniają.
 
+## Dźwięk
+
+Biblioteka nagrań na dole (każde to osobna oś czasu), **Nowy projekt** zaczyna od pustej osi.
+Cięcie i przycinanie zaznaczenia, przejścia (fade in/out – uchwyty na fali), głośniej/ciszej
+(zaznaczenie albo całość), normalizacja (szczyt −1 dBFS albo −16 LUFS), korektor
+basy / średnie / soprany z porównaniem do oryginału (przytrzymaj `\`), usuwanie szumu
+z odsłuchem przed/po. Wszystko słychać od razu – eksport renderuje ten sam graf Web Audio.
+
+- **Otwieranie:** wszystko, co zdekoduje FFmpeg (WAV, MP3, M4A/AAC, FLAC, OGG, Opus, WMA,
+  AIFF…), także ścieżka dźwiękowa z filmów (MP4, MKV, MOV…).
+- **Eksport (Ctrl+S):** WAV 16/24 bit, FLAC, MP3 128/192/320 kb/s, M4A (AAC) 128/192/256 kb/s,
+  OGG 160/224/320 kb/s, Opus 64/96/128 kb/s (zawsze 48 kHz); kanały bez zmian / mono,
+  częstotliwość bez zmian / 44,1 / 48 kHz.
+- **Usuwanie szumu:** filtr `afftdn` z poziomem szumu zmierzonym przez Cut Cut – z zaznaczenia
+  („naucz z zaznaczenia”) albo z najcichszych fragmentów nagrania. Bez AI.
+- **Nagrywanie (R):** pauza i wznawianie (Spacja), Enter – koniec ujęcia, Esc – odrzuć.
+  Ujęcie wstawia się w miejscu kursora; każde to jeden krok Ctrl+Z. Systemowe „poprawianie”
+  głosu (redukcja echa i szumu, automatyczne wzmocnienie) jest wyłączone. Aplikacja sama zezwala
+  oknu na mikrofon, ale Windows musi pozwalać aplikacjom na mikrofon (Ustawienia → Prywatność).
+- **Dla edytora filmów:** `await CutCut.audio.edit({ path, title })` otwiera ścieżkę dźwiękową
+  w Dźwięku; „Wróć do filmu” zwraca `{ path }` do pliku WAV 24 bit w `%TEMP%\cutcut\`,
+  zamknięcie nagrania bez powrotu zwraca `null`.
+
+FFmpeg (pobranie, licencja GPL, źródła) – zob. [FFmpeg i licencja](#ffmpeg-i-licencja).
+
 ## Testy
 
 ```powershell
@@ -150,7 +187,7 @@ cargo test models_separate -- --ignored --nocapture
 $env:CUTCUT_PHOTOS = "katalog_ze_zdjęciami"
 cargo test compare -- --ignored --nocapture
 
-# testy eksportu wideo na prawdziwym FFmpeg
+# testy eksportu wideo i dźwięku na prawdziwym FFmpeg
 $env:CUTCUT_FFMPEG = "$PWD\redist\ffmpeg.exe"
 cargo test -- --ignored --skip models --skip compare --skip memory
 ```
@@ -162,6 +199,7 @@ Interfejs (headless Edge, z katalogu repozytorium; wymaga Pythona do serwera tes
 .\tests\web\run.ps1 -Gpu             # wszystkie testy; -Test vd-export,vd-timeline – wybrane
 .\tests\web\parity.ps1               # klatki podglądu WebGL vs eksport FFmpeg (różnice w %TEMP%\cutcut-parity)
 .\tests\web\shot.ps1 -Page "vd-shot.html?files=vd-fixtures/red.mp4&clips=1&demo=1" -Out zrzut.png
+.\tests\web\shot.ps1 -Page "shot.html?scene=audio" -Gpu -WaitMs 20000 -Out dzwiek.png   # sceny: audio, audio-export
 ```
 
 ## Wymagania (Windows)
