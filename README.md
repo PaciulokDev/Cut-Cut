@@ -15,13 +15,26 @@ src/                 interfejs – bez bundlera
     heal.js          korektor punktowy (dobór łatki + wtapianie Poissona)
     ink.js           rysunki i tekst: rysowanie, trafienia, nakładanie przy eksporcie
     io.js            wywołania Rust, formaty, okna plików
+  audio/             obszar „Dźwięk”
+    audio.js         kontroler: biblioteka, historia, panel efektów, nagrywanie, eksport, API dla Wideo
+    timeline.js      oś czasu jako lista segmentów nad niezmiennymi źródłami (cięcie, wstawianie)
+    engine.js        Web Audio: odtwarzanie, przejścia, korektor, render eksportu (OfflineAudioContext)
+    wave.js          fala, linijka, zoom, zaznaczenie, uchwyty przejść
+    loudness.js      szczyt i LUFS (BS.1770) do normalizacji
+    history.js       cofanie/ponawianie (migawki stanu)
+    recorder.js      mikrofon: surowe PCM przez AudioWorklet (recorder-worklet.js), pauza
+    io.js            wywołania Rust, formaty eksportu, okna plików
 src-tauri/src/
   imaging.rs         wczytywanie/zapis obrazów (komendy load_image, save_image)
+  ffmpeg.rs          wspólne uruchamianie FFmpeg (lokalizacja, potoki stdin/stdout, opis pliku)
+  audio.rs           dekodowanie, zapis i odszumianie dźwięku przez FFmpeg
   wic.rs             dekodowanie kodekami Windows (HEIC, RAW, AVIF, JXR…)
   segment.rs         usuwanie tła – modele AI przez ONNX Runtime, pobieranie modeli
   matte.rs           dopracowanie maski: filtr prowadzony + odzyskiwanie koloru krawędzi
 src-tauri/redist/
   DirectML.dll       dołączany do instalatora (obliczenia AI na karcie graficznej)
+  ffmpeg.exe         FFmpeg 9.1 (pobiera scripts/get-ffmpeg.ps1, nie jest w repozytorium)
+  FFMPEG-LICENSE.txt licencja FFmpeg dołączana do instalatora
 ```
 
 ## Formaty zdjęć
@@ -69,11 +82,54 @@ strzałka, prostokąt, elipsa, tekst (pogrubienie, tło pod tekstem) i gumka; 8 
 - Podgląd rysuje je na osobnym płótnie 2D nad WebGL; eksport i miniatury nakładają je
   na wyrenderowane piksele (`compositeMarks`), więc korekty i filtry ich nie zmieniają.
 
+## Dźwięk
+
+Biblioteka nagrań na dole (każde to osobna oś czasu), **Nowy projekt** zaczyna od pustej osi.
+Cięcie i przycinanie zaznaczenia, przejścia (fade in/out – uchwyty na fali), głośniej/ciszej
+(zaznaczenie albo całość), normalizacja (szczyt −1 dBFS albo −16 LUFS), korektor
+basy / średnie / soprany z porównaniem do oryginału (przytrzymaj `\`), usuwanie szumu
+z odsłuchem przed/po. Wszystko słychać od razu – eksport renderuje ten sam graf Web Audio.
+
+- **Otwieranie:** wszystko, co zdekoduje FFmpeg (WAV, MP3, M4A/AAC, FLAC, OGG, Opus, WMA,
+  AIFF…), także ścieżka dźwiękowa z filmów (MP4, MKV, MOV…).
+- **Eksport (Ctrl+S):** WAV 16/24 bit, FLAC, MP3 128/192/320 kb/s, M4A (AAC) 128/192/256 kb/s,
+  OGG 160/224/320 kb/s, Opus 64/96/128 kb/s (zawsze 48 kHz); kanały bez zmian / mono,
+  częstotliwość bez zmian / 44,1 / 48 kHz.
+- **Usuwanie szumu:** filtr `afftdn` z poziomem szumu zmierzonym przez Cut Cut – z zaznaczenia
+  („naucz z zaznaczenia”) albo z najcichszych fragmentów nagrania. Bez AI.
+- **Nagrywanie (R):** pauza i wznawianie (Spacja), Enter – koniec ujęcia, Esc – odrzuć.
+  Ujęcie wstawia się w miejscu kursora; każde to jeden krok Ctrl+Z. Systemowe „poprawianie”
+  głosu (redukcja echa i szumu, automatyczne wzmocnienie) jest wyłączone. Aplikacja sama zezwala
+  oknu na mikrofon, ale Windows musi pozwalać aplikacjom na mikrofon (Ustawienia → Prywatność).
+- **Dla edytora filmów:** `await CutCut.audio.edit({ path, title })` otwiera ścieżkę dźwiękową
+  w Dźwięku; „Wróć do filmu” zwraca `{ path }` do pliku WAV 24 bit w `%TEMP%\cutcut\`,
+  zamknięcie nagrania bez powrotu zwraca `null`.
+
+### FFmpeg
+
+Przed pierwszym `cargo build` pobierz FFmpeg (wersja i suma SHA-256 są zapisane w skrypcie):
+
+```powershell
+.\scripts\get-ffmpeg.ps1    # → src-tauri\redist\ffmpeg.exe + FFMPEG-LICENSE.txt
+```
+
+`cargo build` kopiuje `ffmpeg.exe` obok `cut-cut.exe`, instalator bierze go z `src-tauri/redist/`.
+Do testów można wskazać inny plik zmienną `CUTCUT_FFMPEG`.
+
+Dołączany jest build „essentials” od Gyan Doshi (licencja **GPL v3** – zawiera m.in. libmp3lame).
+FFmpeg działa jako osobny program, Cut Cut nie linkuje jego bibliotek. Licencja trafia do
+instalatora jako `FFMPEG-LICENSE.txt`; źródła: <https://ffmpeg.org/download.html> i
+<https://github.com/GyanD/codexffmpeg> (wydanie 9.1).
+
 ## Testy
 
 ```powershell
 cd src-tauri
 cargo test
+
+# testy dźwięku na prawdziwym FFmpeg
+$env:CUTCUT_FFMPEG = "$PWD\redist\ffmpeg.exe"
+cargo test audio -- --ignored
 
 # testy na prawdziwych modelach AI (katalog z pobranymi plikami .onnx)
 $env:CUTCUT_MODELS = "katalog_z_modelami"
