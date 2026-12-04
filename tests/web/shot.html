@@ -36,6 +36,12 @@
       const ev = (type, x) => cv.dispatchEvent(new win.PointerEvent(type, { clientX: r.left + x, clientY: r.top + 140, button: 0, pointerId: 1, bubbles: true }));
       ev("pointerdown", r.width * 0.38); ev("pointermove", r.width * 0.45); ev("pointermove", r.width * 0.55); ev("pointerup", r.width * 0.55);
     }
+    if (scene === "audio-export") {
+      win.CutCut.audio.edit({ path: "C:\\Temp\\klip-8s.wav", title: "Klip 1" });
+      await waitFor(() => $("#au-busy").hidden && win.document.querySelectorAll("#au-strip-items .strip-item").length);
+      click(win, "#au-export");
+      [...win.document.querySelectorAll("#au-ex-formats .chip")].find((c) => c.textContent === "MP3").click();
+    }
     await frames();
     document.title = "ready";
   </script>

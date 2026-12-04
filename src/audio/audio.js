@@ -863,10 +863,137 @@ function updateChrome() {
   el.record.disabled = S.busy || rec.active;
   el.record.classList.toggle("active", rec.active);
   el.returnBtn.hidden = it?.origin?.kind !== "video";
+  // Z filmu głównym przyciskiem jest „Wróć do filmu”, zwykły eksport schodzi na drugi plan.
+  el.exportBtn.classList.toggle("primary", el.returnBtn.hidden);
   el.info.textContent = has ? `${it.name} · ${(it.rate / 1000).toLocaleString("pl-PL")} kHz · ${it.channels === 1 ? "mono" : "stereo"}` : "";
   el.info.title = it?.path ?? "";
   updateTransport();
 }
+
+/* ============================== Eksport ============================== */
+
+const ex = {
+  dlg: $("#au-export-dlg"),
+  formats: $("#au-ex-formats"),
+  qField: $("#au-ex-q-field"),
+  qLabel: $("#au-ex-q-label"),
+  quality: $("#au-ex-quality"),
+  channels: $("#au-ex-channels"),
+  rates: $("#au-ex-rates"),
+  note: $("#au-ex-note"),
+};
+const CHANNEL_OPTS = [{ v: 0, label: "Bez zmian" }, { v: 1, label: "Mono" }];
+const RATE_OPTS = [{ v: 0, label: "Bez zmian" }, { v: 44100, label: "44,1 kHz" }, { v: 48000, label: "48 kHz" }];
+// Ustawienia okna – pamiętane do końca sesji. `q` – jakość wybrana osobno dla każdego formatu.
+const exState = { fmt: "wav", q: {}, channels: 0, rate: 0 };
+
+const fmtById = (id) => IO.EXPORT_FORMATS.find((f) => f.id === id);
+const qualityOf = (f) => exState.q[f.id] ?? f.def ?? 0;
+
+function fillChips(box, options, active, onPick) {
+  box.replaceChildren(...options.map((o) => {
+    const c = document.createElement("button");
+    c.type = "button";
+    c.className = "chip";
+    c.textContent = o.label;
+    c.classList.toggle("active", o.v === active);
+    c.addEventListener("click", () => { onPick(o.v); renderExport(); });
+    return c;
+  }));
+}
+
+function renderExport() {
+  const f = fmtById(exState.fmt);
+  fillChips(ex.formats, IO.EXPORT_FORMATS.map((x) => ({ v: x.id, label: x.label })), f.id, (v) => (exState.fmt = v));
+  const opts = f.depths?.map((d) => ({ v: d, label: `${d} bit` })) ?? f.rates?.map((r) => ({ v: r, label: `${r} kb/s` }));
+  ex.qField.hidden = !opts;
+  if (opts) {
+    ex.qLabel.textContent = f.depths ? "Głębia bitowa" : "Jakość";
+    fillChips(ex.quality, opts, qualityOf(f), (v) => (exState.q[f.id] = v));
+  }
+  fillChips(ex.channels, CHANNEL_OPTS, exState.channels, (v) => (exState.channels = v));
+  // Opus koduje zawsze w 48 kHz – wybór częstotliwości nie ma tam znaczenia.
+  ex.rates.closest(".field").hidden = f.id === "opus";
+  fillChips(ex.rates, RATE_OPTS, exState.rate, (v) => (exState.rate = v));
+  ex.note.textContent = f.note ?? (f.lossless ? "Bez utraty jakości." : "");
+}
+
+/** Identyfikator formatu dla Rust (WAV rozróżnia głębię bitową). */
+const formatId = (f) => (f.id === "wav" ? `wav${qualityOf(f)}` : f.id);
+
+function openExport() {
+  const it = cur();
+  if (!it || !lengthOf(it) || S.busy || rec.active) return;
+  if (!IO.hasNative()) return app.toast("Eksport działa w aplikacji Cut Cut.", "error");
+  if (player.playing) stopPlayback(false);
+  renderExport();
+  ex.dlg.showModal();
+}
+
+/** Renderuje oś czasu z efektami i zapisuje do pliku. Zwraca true po udanym zapisie. */
+async function writeItem(it, path, opts) {
+  setBusy("Eksportowanie…");
+  try {
+    const buf = await renderDoc(it);
+    const chs = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
+    await IO.saveAudio(path, chs, it.rate, opts);
+    it.savedRev = it.rev;
+    renderStrip();
+    return true;
+  } catch (err) {
+    console.error(err);
+    app.toast(`Nie udało się zapisać: ${err?.message ?? err}`, "error");
+    return false;
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function submitExport() {
+  const it = cur();
+  const f = fmtById(exState.fmt);
+  ex.dlg.close();
+  if (!it) return;
+  const stem = IO.baseName(it.path ? IO.fileName(it.path) : it.name);
+  const path = await IO.pickSavePath(`${stem}.${f.ext}`, f);
+  if (!path) return;
+  const ok = await writeItem(it, path, {
+    format: formatId(f),
+    bitrate: f.rates ? qualityOf(f) : 0,
+    outRate: f.id === "opus" ? 0 : exState.rate,
+    outChannels: exState.channels,
+  });
+  if (ok) app.toast(`Zapisano: ${IO.fileName(path)}`);
+}
+
+/** „Wróć do filmu”: wynik jako WAV 24 bit (ta sama częstotliwość i kanały) w pliku tymczasowym. */
+async function returnToVideo() {
+  const it = cur();
+  if (!it || it.origin?.kind !== "video" || !lengthOf(it) || S.busy || rec.active) return;
+  if (player.playing) stopPlayback(false);
+  let path;
+  try {
+    path = await IO.tempPath(`dzwiek-${Date.now()}-${it.id}.wav`);
+  } catch (err) {
+    return app.toast(`Nie udało się przygotować pliku: ${err?.message ?? err}`, "error");
+  }
+  if (!(await writeItem(it, path, { format: "wav24" }))) return;
+  const { resolve } = it.origin;
+  // Film przejął wynik – element zostaje w bibliotece jako zwykłe nagranie (do dalszego eksportu).
+  it.origin = null;
+  renderStrip();
+  updateChrome();
+  resolve({ path });
+  app.activate("video");
+}
+
+ex.dlg.addEventListener("submit", (e) => {
+  e.preventDefault();
+  submitExport();
+});
+$("#au-ex-cancel").addEventListener("click", () => ex.dlg.close());
+el.exportBtn.addEventListener("click", openExport);
+el.returnBtn.addEventListener("click", returnToVideo);
 
 /* ============================== Porównanie z oryginałem ============================== */
 
@@ -1052,6 +1179,7 @@ document.addEventListener("keydown", (e) => {
     if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
     else if (k === "o") { e.preventDefault(); openDialog(); }
+    else if (k === "s") { e.preventDefault(); openExport(); }
     else if (k === "n") { e.preventDefault(); newProject(); }
     else if (k === "w") { e.preventDefault(); if (cur()) closeItem(cur()); }
     else if (k === "a") { e.preventDefault(); selectAll(); }
