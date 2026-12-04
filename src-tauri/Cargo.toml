@@ -1,0 +1,46 @@
+[package]
+name = "cut-cut"
+version = "0.1.0"
+description = "Cut Cut â€“ szybka i prosta edycja wideo, zdjÄ™Ä‡ i dĹşwiÄ™ku"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+image = { version = "0.25", default-features = false, features = [
+  "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png",
+  "pnm", "qoi", "tga", "tiff", "webp", "rayon",
+] }
+# Usuwanie tĹ‚a: model ISNet uruchamiany przez ONNX Runtime (DirectML na GPU, awaryjnie CPU).
+ort = { version = "=2.0.0-rc.15", features = ["directml"] }
+ureq = "3"
+sha2 = "0.11"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Imaging",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+] }
+
+[profile.dev]
+# Własny kod (dopracowanie maski) też musi być szybki przy cargo run.
+opt-level = 2
+
+[profile.dev.package."*"]
+# Dekodowanie obrazĂłw w trybie debug bez optymalizacji jest bardzo wolne.
+opt-level = 3
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+panic = "abort"

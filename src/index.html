@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cut Cut</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="photo/photo.css">
+  <script src="app.js" defer></script>
+  <script type="module" src="photo/photo.js"></script>
+</head>
+<body>
+  <!-- Ikony współdzielone -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="13.5" height="13" rx="3"/><path d="M16 10.2l5.5-3.2v10l-5.5-3.2z"/></symbol>
+      <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 15.5l-4.8-4.8L7 20"/></symbol>
+      <symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V6.2l11-2.2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v6.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+      <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></symbol>
+      <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
+      <symbol id="i-heal" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M10.6 10.6h.01M13.4 13.4h.01M10.6 13.4h.01M13.4 10.6h.01"/></symbol>
+      <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/><path d="M12 4h6.5A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5H12z" fill="currentColor" stroke="none" opacity=".35"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+      <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 20h14"/></symbol>
+      <symbol id="i-rot-l" viewBox="0 0 24 24"><path d="M3 4v5h5"/><path d="M3.6 9A8.5 8.5 0 1 1 5.5 17"/></symbol>
+      <symbol id="i-rot-r" viewBox="0 0 24 24"><path d="M21 4v5h-5"/><path d="M20.4 9A8.5 8.5 0 1 0 18.5 17"/></symbol>
+      <symbol id="i-flip-h" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2.5"/><path d="M9 7L3 17h6z"/><path d="M15 7l6 10h-6z"/></symbol>
+      <symbol id="i-flip-v" viewBox="0 0 24 24"><path d="M3 12h18" stroke-dasharray="2 2.5"/><path d="M7 9L17 3v6z"/><path d="M7 15l10 6v-6z"/></symbol>
+      <symbol id="i-cutout" viewBox="0 0 24 24"><path d="M3 7.5V5.5A2.5 2.5 0 0 1 5.5 3h2M16.5 3h2A2.5 2.5 0 0 1 21 5.5v2M21 16.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M7.5 21h-2A2.5 2.5 0 0 1 3 18.5v-2"/><circle cx="12" cy="9.5" r="3"/><path d="M6.8 18.5a5.2 5.2 0 0 1 10.4 0"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16 4.6a2.1 2.1 0 0 1 3 3L8.4 18.4z"/><path d="M14 6.6l3 3"/></symbol>
+      <symbol id="i-marker" viewBox="0 0 24 24"><path d="M14.5 3.5l6 6-8 8-6-6z"/><path d="M6.5 11.5L4 17l3 3 5.5-2.5"/><path d="M3 21h5"/></symbol>
+      <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19L18.5 5.5"/><path d="M9.5 5h9.5v9.5"/></symbol>
+      <symbol id="i-rect" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="1.5"/></symbol>
+      <symbol id="i-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></symbol>
+      <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2"/><path d="M12 5v14"/><path d="M9 19h6"/></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M9 20l-5-5a1.8 1.8 0 0 1 0-2.6L12.4 4a1.8 1.8 0 0 1 2.6 0l5 5a1.8 1.8 0 0 1 0 2.6L11.6 20z"/><path d="M9 20h11"/><path d="M8.5 8l7.5 7.5"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Górny pasek z zakładkami obszarów roboczych -->
+  <header class="topbar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region>
+      <span class="brand-mark"></span>
+      <span class="brand-name">Cut Cut</span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Obszary robocze">
+      <button class="tab" role="tab" data-ws="video" aria-selected="false" title="Wideo (Ctrl+1)">
+        <svg class="ico"><use href="#i-video"/></svg><span>Wideo</span>
+      </button>
+      <button class="tab" role="tab" data-ws="photo" aria-selected="false" title="Zdjęcia (Ctrl+2)">
+        <svg class="ico"><use href="#i-photo"/></svg><span>Zdjęcia</span>
+      </button>
+      <button class="tab" role="tab" data-ws="audio" aria-selected="false" title="Dźwięk (Ctrl+3)">
+        <svg class="ico"><use href="#i-audio"/></svg><span>Dźwięk</span>
+      </button>
+    </nav>
+
+    <div class="drag-fill" data-tauri-drag-region></div>
+
+    <div class="window-controls">
+      <button class="wc" data-action="minimize" title="Minimalizuj" aria-label="Minimalizuj">
+        <svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg>
+      </button>
+      <button class="wc" data-action="maximize" title="Maksymalizuj" aria-label="Maksymalizuj">
+        <svg class="when-normal" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg>
+        <svg class="when-max" viewBox="0 0 10 10"><rect x=".5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 2.5V1.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></svg>
+      </button>
+      <button class="wc wc-close" data-action="close" title="Zamknij" aria-label="Zamknij">
+        <svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- Ekran startowy: pusty obszar roboczy + okno wyboru -->
+    <section class="welcome" id="welcome">
+      <div class="welcome-card" role="dialog" aria-labelledby="welcome-title">
+        <h1 id="welcome-title">Co chcesz edytować?</h1>
+        <p class="welcome-sub">Wybierz obszar roboczy. Możesz przełączać się między nimi w każdej chwili na górnym pasku.</p>
+        <div class="tiles">
+          <button class="tile" data-ws="video">
+            <span class="tile-icon"><svg class="ico"><use href="#i-video"/></svg></span>
+            <span class="tile-title">Wideo</span>
+            <span class="tile-desc">Przycinaj, łącz i eksportuj filmy</span>
+            <span class="kbd">Ctrl + 1</span>
+          </button>
+          <button class="tile" data-ws="photo">
+            <span class="tile-icon"><svg class="ico"><use href="#i-photo"/></svg></span>
+            <span class="tile-title">Zdjęcia</span>
+            <span class="tile-desc">Kadruj, poprawiaj kolory i retuszuj</span>
+            <span class="kbd">Ctrl + 2</span>
+          </button>
+          <button class="tile" data-ws="audio">
+            <span class="tile-icon"><svg class="ico"><use href="#i-audio"/></svg></span>
+            <span class="tile-title">Dźwięk</span>
+            <span class="tile-desc">Tnij, wyciszaj i wzmacniaj nagrania</span>
+            <span class="kbd">Ctrl + 3</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Obszar roboczy: WIDEO -->
+    <section class="workspace ws-video" data-ws="video" hidden>
+      <div class="panel area-library">
+        <div class="panel-head">Biblioteka</div>
+        <div class="panel-body empty-hint">Brak zaimportowanych plików</div>
+      </div>
+      <div class="panel area-preview">
+        <div class="panel-head">Podgląd</div>
+        <div class="panel-body viewer">
+          <div class="empty">
+            <svg class="ico"><use href="#i-video"/></svg>
+            <span>Brak otwartego filmu</span>
+          </div>
+        </div>
+      </div>
+      <div class="panel area-inspector">
+        <div class="panel-head">Właściwości</div>
+        <div class="panel-body empty-hint">Zaznacz klip, aby zobaczyć jego ustawienia</div>
+      </div>
+      <div class="panel area-timeline">
+        <div class="panel-head">Oś czasu</div>
+        <div class="panel-body timeline">
+          <div class="ruler"></div>
+          <div class="track"><span class="track-label">V1</span><div class="track-lane"></div></div>
+          <div class="track"><span class="track-label">A1</span><div class="track-lane"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Obszar roboczy: ZDJĘCIA -->
+    <section class="workspace ws-photo" data-ws="photo" hidden>
+      <div class="panel area-tools">
+        <div class="toolstrip">
+          <button class="tool active" data-tool="move" title="Przesuwanie widoku (V)"><svg class="ico"><use href="#i-move"/></svg></button>
+          <button class="tool" data-tool="crop" title="Kadrowanie i obrót (C)"><svg class="ico"><use href="#i-crop"/></svg></button>
+          <button class="tool" data-tool="heal" title="Korektor punktowy (J)"><svg class="ico"><use href="#i-heal"/></svg></button>
+          <button class="tool" data-tool="draw" title="Rysowanie – pisak, zakreślacz, kształty (B)"><svg class="ico"><use href="#i-pen"/></svg></button>
+          <button class="tool" data-tool="text" title="Tekst (T)"><svg class="ico"><use href="#i-text"/></svg></button>
+        </div>
+      </div>
+
+      <div class="panel area-canvas">
+        <div class="ph-toolbar">
+          <button class="tb-btn" id="ph-open" title="Otwórz (Ctrl+O)"><svg class="ico"><use href="#i-folder"/></svg>Otwórz</button>
+          <span class="tb-sep"></span>
+          <button class="tb-icon" id="ph-undo" title="Cofnij (Ctrl+Z)"><svg class="ico"><use href="#i-undo"/></svg></button>
+          <button class="tb-icon" id="ph-redo" title="Ponów (Ctrl+Y)"><svg class="ico"><use href="#i-redo"/></svg></button>
+          <span class="tb-sep"></span>
+
+          <div class="tb-opts" data-for="heal" hidden>
+            <span class="tb-label">Pędzel</span>
+            <input type="range" id="ph-brush" min="0" max="100" step="1">
+            <span class="tb-value" id="ph-brush-val"></span>
+            <span class="tb-hint">Zamaluj skazę – zniknie po puszczeniu przycisku · [ ] zmiana rozmiaru</span>
+          </div>
+          <div class="tb-opts" data-for="crop" hidden>
+            <span class="tb-hint">Przeciągnij uchwyty lub wnętrze kadru · Enter – zastosuj · Esc – anuluj</span>
+          </div>
+          <div class="tb-opts" data-for="draw" hidden>
+            <span class="tb-hint">Rysuj na zdjęciu · kliknij strzałkę lub kształt, aby go przesunąć i przeskalować · Delete – usuń · [ ] rozmiar</span>
+          </div>
+          <div class="tb-opts" data-for="text" hidden>
+            <span class="tb-hint">Kliknij, aby dodać tekst · Enter – gotowe · Shift+Enter – nowa linia · przeciągnij, aby przesunąć · narożniki – skalowanie</span>
+          </div>
+          <div class="tb-opts" data-for="move" hidden>
+            <span class="tb-hint">Kółko myszy – powiększenie · przeciągnij – przesuń</span>
+          </div>
+
+          <span class="tb-flex"></span>
+          <span class="tb-info" id="ph-info"></span>
+          <button class="tb-icon" id="ph-compare" title="Przytrzymaj, aby zobaczyć oryginał (\)"><svg class="ico"><use href="#i-compare"/></svg></button>
+          <div class="tb-zoom">
+            <button class="tb-icon" id="ph-zoom-out" title="Pomniejsz"><svg class="ico"><use href="#i-minus"/></svg></button>
+            <button class="tb-zoomval" id="ph-zoom-val" title="Dopasuj do okna (Ctrl+0)">100%</button>
+            <button class="tb-icon" id="ph-zoom-in" title="Powiększ"><svg class="ico"><use href="#i-plus"/></svg></button>
+          </div>
+          <button class="tb-btn primary" id="ph-export" title="Eksportuj (Ctrl+S)"><svg class="ico"><use href="#i-export"/></svg>Eksportuj</button>
+        </div>
+
+        <div class="ph-viewport" id="ph-viewport">
+          <canvas id="ph-gl"></canvas>
+          <canvas id="ph-ink"></canvas>
+          <canvas id="ph-overlay"></canvas>
+          <textarea class="text-edit" id="ph-text-edit" hidden spellcheck="false" wrap="off" rows="1" aria-label="Tekst na zdjęciu"></textarea>
+          <div class="ph-empty" id="ph-empty">
+            <div class="ph-empty-icon"><svg class="ico"><use href="#i-photo"/></svg></div>
+            <div class="ph-empty-title">Otwórz zdjęcie, aby zacząć</div>
+            <button class="tb-btn primary big" id="ph-open-big"><svg class="ico"><use href="#i-folder"/></svg>Wybierz zdjęcia</button>
+            <div class="ph-empty-sub">lub przeciągnij pliki w to miejsce – można kilka naraz</div>
+            <div class="ph-empty-formats">JPG · PNG · WebP · HEIC · AVIF · TIFF · RAW · GIF · BMP · SVG · EXR i inne</div>
+          </div>
+          <div class="ph-drop" id="ph-drop" hidden><span>Upuść, aby dodać zdjęcia</span></div>
+          <div class="crop-actions" id="ph-crop-actions" hidden>
+            <button class="ca-btn" id="ph-crop-cancel" title="Anuluj zmiany kadru (Esc)"><svg class="ico"><use href="#i-close"/></svg>Anuluj</button>
+            <button class="ca-btn primary" id="ph-crop-apply" title="Zastosuj kadr (Enter)"><svg class="ico"><use href="#i-check"/></svg>Zastosuj</button>
+          </div>
+          <div class="ph-busy" id="ph-busy" hidden><span class="spinner"></span><span id="ph-busy-text"></span></div>
+        </div>
+
+        <div class="ph-strip" id="ph-strip" hidden>
+          <div class="strip-items" id="ph-strip-items"></div>
+          <button class="strip-add" id="ph-strip-add" title="Dodaj zdjęcia (Ctrl+O)"><svg class="ico"><use href="#i-plus"/></svg></button>
+        </div>
+      </div>
+
+      <div class="panel area-adjust">
+        <div class="ph-tabs" role="tablist">
+          <button class="ph-tab active" data-tab="adjust">Dostosuj</button>
+          <button class="ph-tab" data-tab="filters">Filtry</button>
+          <button class="ph-tab" data-tab="crop">Kadr</button>
+          <button class="ph-tab" data-tab="draw">Rysuj</button>
+        </div>
+        <div class="ph-pane" data-pane="adjust"></div>
+        <div class="ph-pane" data-pane="filters" hidden></div>
+        <div class="ph-pane" data-pane="crop" hidden></div>
+        <div class="ph-pane" data-pane="draw" hidden></div>
+      </div>
+
+      <dialog class="modal" id="ph-export-dlg">
+        <form class="modal-body" id="ex-form">
+          <h2>Eksportuj zdjęcie</h2>
+          <div class="field">
+            <div class="field-label">Format</div>
+            <div class="chips" id="ex-formats"></div>
+          </div>
+          <div class="field" id="ex-quality-field">
+            <div class="field-label">Jakość <span class="field-val" id="ex-quality-val"></span></div>
+            <input type="range" id="ex-quality" min="10" max="100" step="1">
+          </div>
+          <div class="field">
+            <div class="field-label">Rozmiar (px)</div>
+            <div class="size-row">
+              <input type="number" id="ex-w" min="1"> <span>×</span> <input type="number" id="ex-h" min="1">
+              <div class="chips small" id="ex-scales"></div>
+            </div>
+            <div class="field-note" id="ex-note"></div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="tb-btn" id="ex-cancel">Anuluj</button>
+            <button type="submit" class="tb-btn primary">Zapisz jako…</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- Obszar roboczy: DŹWIĘK -->
+    <section class="workspace ws-audio" data-ws="audio" hidden>
+      <div class="panel area-wave">
+        <div class="panel-head">Ścieżka</div>
+        <div class="panel-body viewer wave">
+          <div class="empty">
+            <svg class="ico"><use href="#i-audio"/></svg>
+            <span>Brak otwartego nagrania</span>
+          </div>
+        </div>
+      </div>
+      <div class="panel area-effects">
+        <div class="panel-head">Efekty</div>
+        <div class="panel-body empty-hint">Otwórz nagranie, aby dodać efekty</div>
+      </div>
+      <div class="panel area-transport">
+        <div class="panel-body transport">
+          <span class="time">00:00.000</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span class="status-ws" id="status-ws">Wybierz obszar roboczy</span>
+    <span class="status-hint">Ctrl+1 / 2 / 3 – przełącz obszar · Ctrl+Tab – następny</span>
+  </footer>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>
