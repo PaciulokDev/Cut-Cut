@@ -10,16 +10,33 @@
     // Podgląd obszaru Wideo z atrapą Tauri – do zrzutów ekranu (msedge --headless --screenshot).
     //   ?files=C:/a.mp4,C:/b.mp3  – pliki dodane do galerii
     //   &clips=1                  – pliki wideo również wstawione na V1
-    import { loadApp } from "./vd-mock-tauri.js";
+    //   &demo=1                   – dodatkowo: przejście, tekst na T1, dźwięk na A2, głowica w 3 s
+    import { loadApp, defaultHandlers, mediaInfo } from "./vd-mock-tauri.js";
     localStorage.removeItem("cutcut.video.project");
     const q = new URLSearchParams(location.search);
-    const app = await loadApp(undefined, { width: innerWidth, height: innerHeight });
+    const h = defaultHandlers();
+    // Pliki z vd-fixtures mają 2 s i 320×180.
+    h.media_probe = ({ path }) => path.startsWith("vd-fixtures/")
+      ? mediaInfo(path, { duration: 2, w: 320, h: 180 })
+      : mediaInfo(path, { video: !/\.(mp3|wav|m4a)$/.test(path), duration: 6 });
+    const app = await loadApp(h, { width: innerWidth, height: innerHeight });
     const st = app.doc.createElement("style");
     st.textContent = "*, *::before, *::after { animation: none !important; transition: none !important; }";
     app.doc.head.append(st);
     const files = (q.get("files") || "").split(",").filter(Boolean);
     const added = await app.video.addPaths(files);
-    if (q.get("clips")) for (const m of added) app.video.activateMedia(m.id);
+    if (q.get("clips")) for (const m of added) if (m.kind === "video") app.video.activateMedia(m.id);
+    if (q.get("demo")) {
+      const M = await app.win.eval("import('/src/video/model.js')");
+      app.video.edit((p) => {
+        if (p.v1[1]) M.setTransition(p, p.v1[1].id, "fade", 1);
+        M.addOverlay(p, { t: "text", c: "#ffffff", m: [1, 0, 0, 1, 80, 80], size: 64, bold: true, bg: true, text: "Wakacje 2026" }, 1.5, 3);
+        M.addOverlay(p, { t: "arrow", c: "#ff3b30", w: 8, a: [300, 300], b: [600, 200] }, 3, 2.5);
+        const music = added.find((m) => m.kind === "audio");
+        if (music) M.addAudio(p, "a2", music.id, 0.5);
+      });
+      await app.video.seekTo(3);
+    }
     document.title = "ready";
   </script>
 </body>

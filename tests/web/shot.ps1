@@ -1,4 +1,4 @@
-# Zrzut ekranu strony testowej w headless Edge.
+# Zrzut ekranu strony testowej w headless Edge (czas wirtualny – klatki <video> mogą nie zdążyć się wczytać).
 #   .\tests\web\shot.ps1 -Page "vd-shot.html?files=C:/a.mp4" -Out shot.png [-Gpu]
 param(
     [Parameter(Mandatory)] [string]$Page,

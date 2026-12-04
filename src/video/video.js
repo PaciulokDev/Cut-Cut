@@ -6,6 +6,9 @@
 import * as M from "./model.js";
 import * as IO from "./io.js";
 import { createGallery } from "./gallery.js";
+import { createCompositor } from "./gl.js";
+import { createPlayer } from "./player.js";
+import { createTimeline } from "./timeline.js";
 
 const KEY = "cutcut.video.project";
 const HISTORY_MAX = 100;
@@ -48,12 +51,21 @@ function scheduleSave() {
 }
 window.addEventListener("beforeunload", () => saveTimer && save());
 
+/** Czy zaznaczenie (id elementu albo „transition:<id klipu>”) nadal istnieje. */
+const selExists = (p, sel) => !!M.findItem(p, sel.startsWith("transition:") ? sel.slice(11) : sel);
+
 /** Odświeża wszystko, co zależy od projektu. */
 export function changed(reason = "project") {
-  if (V.sel && !M.findItem(V.p, V.sel)) V.sel = null;
+  if (V.sel && !selExists(V.p, V.sel)) V.sel = null;
   syncGallery();
   updateEmpty();
   updateHistoryButtons();
+  timeline?.render();
+  if (reason !== "select") {
+    layoutStage();
+    player?.refresh();
+  }
+  updateTransport();
   for (const fn of listeners) fn(reason);
 }
 
@@ -217,6 +229,184 @@ export async function openDialog() {
   if (paths) await addPaths(paths);
 }
 
+/* ============================== Oś czasu i odtwarzanie ============================== */
+
+export let player = null, timeline = null, compositor = null;
+let glCanvas = null, inkCanvas = null;
+
+/** Dopasowuje płótno podglądu do miejsca (proporcje projektu, rozdzielczość ≤ projektu). */
+function layoutStage() {
+  const box = $("#vd-stage");
+  if (!box || !compositor) return;
+  const bw = box.clientWidth, bh = box.clientHeight;
+  if (!bw || !bh) return;
+  const { w, h } = V.p.canvas;
+  const k = Math.min(bw / w, bh / h);
+  const cw = Math.max(2, Math.floor(w * k)), ch = Math.max(2, Math.floor(h * k));
+  for (const cv of [glCanvas, inkCanvas]) {
+    Object.assign(cv.style, { width: `${cw}px`, height: `${ch}px`, left: `${(bw - cw) / 2}px`, top: `${(bh - ch) / 2}px` });
+  }
+  const iw = Math.max(2, Math.min(w, Math.round(cw * devicePixelRatio))), ih = Math.max(2, Math.round((iw * h) / w));
+  if (compositor.w !== iw || compositor.h !== ih) {
+    compositor.resize(iw, ih);
+    inkCanvas.width = iw;
+    inkCanvas.height = ih;
+  }
+}
+
+/** Warstwa nad obrazem: obiekty T1 (moduł nakładek) i komunikat o brakującym pliku. */
+const overlayPainters = [];
+export const addOverlayPainter = (fn) => overlayPainters.push(fn);
+function drawOverlays(t, state = {}) {
+  const g = inkCanvas.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+  for (const fn of overlayPainters) fn(g, t, inkCanvas.width / V.p.canvas.w);
+  if (state.missing) {
+    g.fillStyle = "rgba(255,180,180,.9)";
+    g.font = `600 ${Math.max(12, inkCanvas.height / 22)}px "Segoe UI", sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("Brak pliku źródłowego", inkCanvas.width / 2, inkCanvas.height / 2);
+  }
+}
+
+const pad2 = (n) => String(n).padStart(2, "0");
+/** Czas „mm:ss.ff” (ff – klatka w sekundzie). */
+export function fmtTime(t, fps) {
+  t = Math.max(0, t + 1e-6);
+  const s = Math.floor(t);
+  return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}.${pad2(Math.floor((t - s) * fps))}`;
+}
+
+function updateTransport() {
+  if (!player) return;
+  const fps = V.p.canvas.fps || 30;
+  $("#vd-time-cur").textContent = fmtTime(player.time, fps);
+  $("#vd-time-dur").textContent = fmtTime(M.duration(V.p), fps);
+  const btn = $("#vd-play");
+  btn.querySelector("use").setAttribute("href", player.playing ? "#i-pause" : "#i-play");
+  btn.classList.toggle("on", player.playing);
+  const empty = !V.p.v1.length;
+  for (const id of ["vd-play", "vd-start", "vd-end", "vd-prev", "vd-next", "vd-split"]) $(`#${id}`).disabled = empty;
+  $("#vd-delete").disabled = !V.sel;
+}
+
+export async function seekTo(t) {
+  const done = player.seek(t);
+  timeline?.updatePlayhead();
+  updateTransport();
+  await done;
+  timeline?.updatePlayhead();
+  updateTransport();
+}
+
+/** Cięcie pod głowicą: zaznaczony element (jeśli głowica na nim), w przeciwnym razie klip V1. */
+export function splitAtPlayhead() {
+  const t = player.time;
+  const f = V.sel && M.findItem(V.p, V.sel);
+  let id = null;
+  if (f && f.track !== "v1") {
+    const len = f.track === "t1" ? f.item.duration : (f.item.out - f.item.in) / f.item.speed;
+    if (t > f.item.start && t < f.item.start + len) id = f.item.id;
+  }
+  const before = M.serialize(V.p);
+  const r = M.splitAt(V.p, t, id);
+  if (!r) return toast("Tu nie da się ciąć – głowica musi być wewnątrz klipu.");
+  V.sel = r[1].id;
+  commit(before);
+}
+
+export function removeSelected() {
+  if (!V.sel) return;
+  const sel = V.sel;
+  edit((p) => {
+    if (sel.startsWith("transition:")) M.setTransition(p, sel.slice(11), "none");
+    else M.removeItem(p, sel);
+  });
+}
+
+/** Upuszczenie kafelka galerii na oś: film → V1 w miejscu, dźwięk → A2 (lub A1) w czasie t. */
+export function dropMedia(mediaId, track, t, index) {
+  const m = M.mediaOf(V.p, mediaId);
+  if (!m) return;
+  if (m.missing) return toast(`Brak pliku: ${m.path}`, "error");
+  const audioTrack = track === "a1" ? "a1" : "a2";
+  const toAudio = m.kind === "audio" || ((track === "a1" || track === "a2") && m.hasAudio);
+  const item = edit((p) => (toAudio ? M.addAudio(p, audioTrack, mediaId, t) : M.insertClip(p, mediaId, index ?? p.v1.length)));
+  if (item) select(item.id);
+}
+
+function setupPlayback() {
+  const stage = $("#vd-stage");
+  glCanvas = document.createElement("canvas");
+  glCanvas.className = "vd-gl";
+  inkCanvas = document.createElement("canvas");
+  inkCanvas.className = "vd-ink";
+  stage.append(glCanvas, inkCanvas);
+  compositor = createCompositor(glCanvas);
+  player = createPlayer({
+    compositor,
+    getProject: () => V.p,
+    srcOf: (m) => IO.assetUrl(previewOf(m)),
+    drawOverlays,
+    onTime: (t) => {
+      timeline?.updatePlayhead();
+      if (player?.playing) timeline?.scrollToTime(t);
+      updateTransport();
+    },
+    onEnded: updateTransport,
+  });
+  new ResizeObserver(() => {
+    layoutStage();
+    if (!player.playing) player.refresh();
+  }).observe(stage);
+
+  let dragBefore = null;
+  timeline = createTimeline($("#vd-timeline"), {
+    getProject: () => V.p,
+    getTime: () => player.time,
+    getSelected: () => V.sel,
+    onSeek: (t) => seekTo(t),
+    onSelect: (id) => select(id),
+    onBegin: () => (dragBefore = M.serialize(V.p)),
+    onLive: () => player.refresh(),
+    onCommit: () => {
+      if (dragBefore != null) commit(dragBefore);
+      dragBefore = null;
+    },
+    onDropMedia: dropMedia,
+  });
+
+  const click = (id, fn) => $(`#${id}`).addEventListener("click", fn);
+  click("vd-play", async () => {
+    await player.toggle();
+    updateTransport();
+  });
+  click("vd-start", () => seekTo(0));
+  click("vd-end", () => seekTo(M.duration(V.p)));
+  click("vd-prev", () => player.step(-1).then(updateTransport));
+  click("vd-next", () => player.step(1).then(updateTransport));
+  click("vd-split", splitAtPlayhead);
+  click("vd-delete", removeSelected);
+  click("vd-zoom-in", () => timeline.setZoom(timeline.zoom * 1.25));
+  click("vd-zoom-out", () => timeline.setZoom(timeline.zoom / 1.25));
+  $("#vd-vol").addEventListener("input", (e) => player.setMasterVolume(e.target.value / 100));
+
+  // Zmiana zakładki zatrzymuje odtwarzanie.
+  document.addEventListener("workspacechange", (e) => {
+    if (e.detail !== "video") {
+      player.pause();
+      updateTransport();
+    } else requestAnimationFrame(() => changed());
+  });
+}
+
+async function togglePlay() {
+  await player.toggle();
+  updateTransport();
+}
+
 /* ============================== Widok ============================== */
 
 function updateEmpty() {
@@ -246,7 +436,11 @@ function updateHistoryButtons() {
 
 const isTyping = (t) => t.closest?.("input, textarea, select, [contenteditable]");
 
+/** Skróty obsługiwane przez późniejsze moduły (np. eksport – Ctrl+E). */
+export const shortcuts = {};
+
 function bindUi() {
+  setupPlayback();
   gallery = createGallery($("#vd-gallery"), {
     onActivate: activateMedia,
     onRemove: removeMedia,
@@ -264,9 +458,27 @@ function bindUi() {
       if (k === "z" && !e.shiftKey) undo();
       else if (k === "y" || (k === "z" && e.shiftKey)) redo();
       else if (k === "o") openDialog();
+      else if (k === "e") shortcuts.export?.();
       else return;
       e.preventDefault();
+      return;
     }
+    if (e.altKey || e.metaKey || !player) return;
+    if (e.key === " ") togglePlay();
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const dir = e.key === "ArrowLeft" ? -1 : 1;
+      if (e.shiftKey) {
+        player.pause();
+        seekTo(player.time + dir);
+      } else player.step(dir).then(updateTransport);
+    } else if (e.key === "Home") seekTo(0);
+    else if (e.key === "End") seekTo(M.duration(V.p));
+    else if (k === "s") splitAtPlayhead();
+    else if (e.key === "Delete" || e.key === "Backspace") removeSelected();
+    else if (e.key === "+" || e.key === "=") timeline.setZoom(timeline.zoom * 1.25);
+    else if (e.key === "-") timeline.setZoom(timeline.zoom / 1.25);
+    else return;
+    e.preventDefault();
   });
 
   // Przeciąganie plików na okno – tylko gdy aktywny jest obszar Wideo.

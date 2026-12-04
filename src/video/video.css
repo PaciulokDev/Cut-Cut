@@ -32,12 +32,37 @@
 .vd-stage { position: absolute; inset: 0; }
 .vd-transport {
   grid-area: transport;
-  min-height: 12px;
-  background: var(--panel);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 8px;
+  background: var(--panel-head);
   border: 1px solid var(--border-soft);
-  border-top: 0;
+  border-top-color: var(--border-soft);
   border-radius: 0 0 var(--radius) var(--radius);
 }
+.vd-tr-left, .vd-tr-mid, .vd-tr-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.vd-tr-right { justify-content: flex-end; }
+.vd-play {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  margin: 0 4px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--accent);
+  transition: filter .12s, transform .12s;
+}
+.vd-play:hover { filter: brightness(1.1); }
+.vd-play:active { transform: scale(.95); }
+.vd-play .ico { width: 17px; height: 17px; fill: currentColor; }
+.vd-vol-ico { width: 16px; height: 16px; color: var(--muted); flex: none; }
+#vd-vol { width: 90px; }
+.vd-stage canvas { position: absolute; display: block; }
+.vd-ink { pointer-events: none; }
 .vd-timeline { grid-area: timeline; margin-top: 6px; }
 .vd-inspector { grid-area: inspector; }
 .vd-insp-body { overflow-y: auto; }
@@ -46,7 +71,7 @@
 .vd-time {
   font: 500 12.5px/1 "Cascadia Mono", Consolas, monospace;
   color: var(--muted);
-  margin: 0 8px;
+  margin: 0 6px 0 10px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -136,3 +161,138 @@
 .vg-item .strip-close { z-index: 1; }
 .vg-item:hover .strip-close, .vg-item:focus-within .strip-close { opacity: 1; }
 .vd-gallery .strip-add { height: 64px; }
+
+/* ---- Oś czasu ---- */
+.vd-timeline { --lab-w: 46px; --ruler-h: 24px; --v1-h: 58px; --a-h: 40px; }
+.tl { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.tl-labels {
+  flex: none;
+  width: var(--lab-w);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-head);
+  border-right: 1px solid var(--border-soft);
+}
+.tl-lab {
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+  border-bottom: 1px solid var(--border-soft);
+}
+.tl-lab-ruler { height: var(--ruler-h); }
+.tl-lab.v1, .tl-row.v1 { height: var(--v1-h); }
+.tl-lab.t1, .tl-row.t1 { height: 24px; }
+.tl-lab.a1, .tl-row.a1, .tl-lab.a2, .tl-row.a2 { height: var(--a-h); }
+.tl-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: auto; scrollbar-width: thin; }
+.tl-content { position: relative; min-height: 100%; }
+.tl-ruler {
+  position: relative;
+  height: var(--ruler-h);
+  border-bottom: 1px solid var(--border-soft);
+  cursor: text;
+  background: repeating-linear-gradient(90deg, #ffffff1a 0 1px, transparent 1px var(--minor, 10px)) 0 100% / 100% 5px no-repeat;
+}
+.tl-tick {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  padding: 3px 0 0 4px;
+  border-left: 1px solid #ffffff33;
+  font-size: 10.5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.tl-row { position: relative; border-bottom: 1px solid var(--border-soft); }
+.tl-row.v1 { background: #ffffff04; }
+.tl-item {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  overflow: hidden;
+  border-radius: 6px;
+  cursor: grab;
+  box-shadow: inset 0 0 0 1px #ffffff22;
+}
+.tl-item::before, .tl-item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  z-index: 2;
+  cursor: ew-resize;
+}
+.tl-item::before { left: 0; }
+.tl-item::after { right: 0; }
+.tl-item.sel { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px #000; z-index: 3; }
+.tl-item.dragging { opacity: .75; z-index: 4; cursor: grabbing; }
+.tl-item.clip { background: color-mix(in srgb, var(--c-video) 45%, #1a1d24); }
+.tl-thumbs { position: absolute; inset: 0; display: flex; overflow: hidden; opacity: .9; pointer-events: none; }
+.tl-thumbs > * { flex: none; height: 100%; object-fit: cover; background: #ffffff08; }
+.tl-name {
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  max-width: calc(100% - 12px);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  line-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(10, 11, 14, .7);
+  pointer-events: none;
+  z-index: 1;
+}
+.tl-item.overlay {
+  top: auto;
+  height: 20px;
+  bottom: auto;
+  background: color-mix(in srgb, #ffd60a 40%, #1a1d24);
+}
+.tl-item.overlay .tl-name { top: 2px; background: none; padding: 0; }
+.tl-item.audio { background: color-mix(in srgb, var(--c-audio) 28%, #1a1d24); color: color-mix(in srgb, var(--c-audio) 80%, #fff); }
+.tl-item.audio .tl-name { top: auto; bottom: 3px; }
+.tl-item.ghost { opacity: .45; cursor: pointer; }
+.tl-item.ghost::before, .tl-item.ghost::after { display: none; }
+.tl-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tl-item.missing { background: repeating-linear-gradient(135deg, #4a2020 0 6px, #2a1515 6px 12px); }
+.tl-trans {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  z-index: 5;
+  transform: rotate(45deg);
+  border-radius: 3px;
+  background: #1a1d24;
+  box-shadow: inset 0 0 0 1.5px #ffffffaa;
+}
+.tl-trans:hover { box-shadow: inset 0 0 0 1.5px #fff; }
+.tl-trans.on { background: var(--accent); box-shadow: inset 0 0 0 1.5px #fff; }
+.tl-trans.sel { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+.tl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.tl-playhead::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: #ff4d4d; }
+.tl-playhead i {
+  position: absolute;
+  top: 0;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  background: #ff4d4d;
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+}
+.tl-insert { position: absolute; width: 3px; margin-left: -1px; background: #fff; border-radius: 2px; z-index: 7; pointer-events: none; box-shadow: 0 0 6px var(--accent); }
