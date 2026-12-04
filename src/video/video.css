@@ -1,0 +1,138 @@
+/* ================= Obszar roboczy: Wideo ================= */
+/* Przyciski, suwaki, okna – klasy z photo.css (tb-btn, tb-icon, chips, modal, psec…). */
+
+.ws-video {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(170px, 32vh) 88px;
+  grid-template-areas:
+    "toolbar inspector"
+    "preview inspector"
+    "transport inspector"
+    "timeline inspector"
+    "gallery gallery";
+  row-gap: 0;
+}
+
+/* Pasek narzędzi, podgląd i transport tworzą jeden panel. */
+.vd-toolbar {
+  grid-area: toolbar;
+  border: 1px solid var(--border-soft);
+  border-bottom-color: var(--border-soft);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.vd-preview {
+  grid-area: preview;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #0b0c0f;
+  border-left: 1px solid var(--border-soft);
+  border-right: 1px solid var(--border-soft);
+}
+.vd-stage { position: absolute; inset: 0; }
+.vd-transport {
+  grid-area: transport;
+  min-height: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.vd-timeline { grid-area: timeline; margin-top: 6px; }
+.vd-inspector { grid-area: inspector; }
+.vd-insp-body { overflow-y: auto; }
+
+.vd-tools { display: flex; align-items: center; gap: 2px; }
+.vd-time {
+  font: 500 12.5px/1 "Cascadia Mono", Consolas, monospace;
+  color: var(--muted);
+  margin: 0 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vd-time b { color: var(--text); font-weight: 500; }
+
+.vd-empty { padding: 20px; }
+.vd-empty .ph-empty-sub { max-width: 520px; line-height: 1.5; }
+.vd-drop { border-color: var(--c-video); background: color-mix(in srgb, var(--c-video) 10%, #0b0c0fcc); }
+
+/* ---- Galeria (dolny pasek) ---- */
+.vd-gallery {
+  grid-area: gallery;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  min-width: 0;
+  background: #101216;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+.vd-gallery:not(.has-items) .vg-items::before {
+  content: "Galeria jest pusta – dodane pliki pojawią się tutaj";
+  font-size: 12px;
+  color: var(--faint);
+  padding-left: 4px;
+}
+.vg-item {
+  position: relative;
+  flex: none;
+  width: 112px;
+  height: 64px;
+  border-radius: 7px;
+  overflow: hidden;
+  cursor: pointer;
+  background: #1a1d24;
+  box-shadow: inset 0 0 0 1px var(--border);
+  opacity: .82;
+  transition: opacity .12s, box-shadow .12s;
+}
+.vg-item:hover, .vg-item.active { opacity: 1; }
+.vg-item.active, .vg-item:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+.vg-thumb { position: absolute; inset: 0; display: grid; place-items: center; }
+.vg-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vg-note { width: 26px; height: 26px; color: var(--c-audio); stroke-width: 1.5; }
+.vg-item.audio { background: linear-gradient(160deg, #2a2019, #18161a); }
+.vg-time, .vg-name {
+  position: absolute;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: rgba(10, 11, 14, .78);
+  pointer-events: none;
+}
+.vg-time { right: 4px; bottom: 4px; font-variant-numeric: tabular-nums; }
+.vg-name {
+  left: 4px;
+  bottom: 4px;
+  max-width: calc(100% - 52px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.vg-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: #0008;
+}
+.vg-progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.vg-miss {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffb4b4;
+  background: repeating-linear-gradient(135deg, #3a1d1dcc 0 6px, #2a1515cc 6px 12px);
+}
+.vg-item.missing .vg-miss { display: grid; }
+.vg-item .strip-close { z-index: 1; }
+.vg-item:hover .strip-close, .vg-item:focus-within .strip-close { opacity: 1; }
+.vd-gallery .strip-add { height: 64px; }

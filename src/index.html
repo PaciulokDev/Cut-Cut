@@ -6,14 +6,23 @@
   <title>Cut Cut</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="photo/photo.css">
+  <link rel="stylesheet" href="video/video.css">
   <script src="app.js" defer></script>
   <script type="module" src="photo/photo.js"></script>
+  <script type="module" src="video/video.js"></script>
 </head>
 <body>
   <!-- Ikony współdzielone -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="13.5" height="13" rx="3"/><path d="M16 10.2l5.5-3.2v10l-5.5-3.2z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+      <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M8.4 8l11.6 9.5M8.4 16L20 6.5"/></symbol>
+      <symbol id="i-frame" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></symbol>
+      <symbol id="i-audio-out" viewBox="0 0 24 24"><path d="M8 17V6.5l9-2v9"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="14.5" cy="13.5" r="2.5"/><path d="M15 19.5h6M18.5 17l2.5 2.5-2.5 2.5"/></symbol>
+      <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M9.5 14.5l-1.8 1.8a3.3 3.3 0 0 1-4.7-4.7l2.6-2.6a3.3 3.3 0 0 1 4.2-.4"/><path d="M14.5 9.5l1.8-1.8a3.3 3.3 0 0 1 4.7 4.7l-2.6 2.6a3.3 3.3 0 0 1-4.2.4"/><path d="M4 4l3 3M20 20l-3-3M9 2.5V5M15 21.5V19"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
       <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 15.5l-4.8-4.8L7 20"/></symbol>
       <symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V6.2l11-2.2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
       <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v6.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/></symbol>
@@ -112,30 +121,44 @@
 
     <!-- Obszar roboczy: WIDEO -->
     <section class="workspace ws-video" data-ws="video" hidden>
-      <div class="panel area-library">
-        <div class="panel-head">Biblioteka</div>
-        <div class="panel-body empty-hint">Brak zaimportowanych plików</div>
+      <div class="vd-toolbar ph-toolbar">
+        <button class="tb-btn" id="vd-add" title="Dodaj pliki (Ctrl+O)"><svg class="ico"><use href="#i-folder"/></svg>Dodaj</button>
+        <span class="tb-sep"></span>
+        <button class="tb-icon" id="vd-undo" title="Cofnij (Ctrl+Z)" disabled><svg class="ico"><use href="#i-undo"/></svg></button>
+        <button class="tb-icon" id="vd-redo" title="Ponów (Ctrl+Y)" disabled><svg class="ico"><use href="#i-redo"/></svg></button>
+        <span class="tb-sep"></span>
+        <div class="vd-tools" id="vd-tools"></div>
+        <span class="tb-flex"></span>
+        <span class="vd-time" id="vd-time"><b id="vd-time-cur">0:00.00</b> / <span id="vd-time-dur">0:00</span></span>
+        <button class="tb-btn" id="vd-frame" title="Eksportuj bieżącą klatkę" disabled><svg class="ico"><use href="#i-frame"/></svg>Klatka</button>
+        <button class="tb-btn primary" id="vd-export" title="Eksportuj film (Ctrl+S)" disabled><svg class="ico"><use href="#i-export"/></svg>Eksportuj</button>
       </div>
-      <div class="panel area-preview">
-        <div class="panel-head">Podgląd</div>
-        <div class="panel-body viewer">
-          <div class="empty">
-            <svg class="ico"><use href="#i-video"/></svg>
-            <span>Brak otwartego filmu</span>
-          </div>
+
+      <div class="vd-preview" id="vd-preview">
+        <div class="vd-stage" id="vd-stage"></div>
+        <div class="vd-empty ph-empty" id="vd-empty">
+          <div class="ph-empty-icon"><svg class="ico"><use href="#i-video"/></svg></div>
+          <div class="ph-empty-title" id="vd-empty-title">Dodaj filmy, aby zacząć</div>
+          <button class="tb-btn primary big" id="vd-add-big"><svg class="ico"><use href="#i-folder"/></svg>Wybierz pliki</button>
+          <div class="ph-empty-sub" id="vd-empty-sub">lub przeciągnij pliki w to miejsce – można kilka naraz</div>
+          <div class="ph-empty-formats" id="vd-empty-formats">MP4 · MOV · MKV · AVI · WebM · WMV · MTS · MP3 · WAV · M4A · FLAC i inne</div>
         </div>
+        <div class="ph-drop vd-drop" id="vd-drop" hidden><span>Upuść, aby dodać pliki do projektu</span></div>
+        <div class="ph-busy" id="vd-busy" hidden><span class="spinner"></span><span id="vd-busy-text"></span></div>
       </div>
-      <div class="panel area-inspector">
+
+      <div class="vd-transport" id="vd-transport"></div>
+
+      <div class="panel vd-timeline" id="vd-timeline"></div>
+
+      <aside class="panel vd-inspector" id="vd-inspector">
         <div class="panel-head">Właściwości</div>
-        <div class="panel-body empty-hint">Zaznacz klip, aby zobaczyć jego ustawienia</div>
-      </div>
-      <div class="panel area-timeline">
-        <div class="panel-head">Oś czasu</div>
-        <div class="panel-body timeline">
-          <div class="ruler"></div>
-          <div class="track"><span class="track-label">V1</span><div class="track-lane"></div></div>
-          <div class="track"><span class="track-label">A1</span><div class="track-lane"></div></div>
-        </div>
+        <div class="panel-body vd-insp-body" id="vd-insp-body"></div>
+      </aside>
+
+      <div class="vd-gallery" id="vd-gallery">
+        <div class="vg-items strip-items"></div>
+        <button class="strip-add" title="Dodaj pliki (Ctrl+O)"><svg class="ico"><use href="#i-plus"/></svg></button>
       </div>
     </section>
 

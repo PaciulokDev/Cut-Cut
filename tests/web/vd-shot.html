@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Cut Cut – zrzut obszaru Wideo</title>
+  <style>html, body { margin: 0; overflow: hidden; } iframe { display: block; }</style>
+</head>
+<body>
+  <script type="module">
+    // Podgląd obszaru Wideo z atrapą Tauri – do zrzutów ekranu (msedge --headless --screenshot).
+    //   ?files=C:/a.mp4,C:/b.mp3  – pliki dodane do galerii
+    //   &clips=1                  – pliki wideo również wstawione na V1
+    import { loadApp } from "./vd-mock-tauri.js";
+    localStorage.removeItem("cutcut.video.project");
+    const q = new URLSearchParams(location.search);
+    const app = await loadApp(undefined, { width: innerWidth, height: innerHeight });
+    const st = app.doc.createElement("style");
+    st.textContent = "*, *::before, *::after { animation: none !important; transition: none !important; }";
+    app.doc.head.append(st);
+    const files = (q.get("files") || "").split(",").filter(Boolean);
+    const added = await app.video.addPaths(files);
+    if (q.get("clips")) for (const m of added) app.video.activateMedia(m.id);
+    document.title = "ready";
+  </script>
+</body>
+</html>
