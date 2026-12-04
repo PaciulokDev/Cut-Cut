@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Cut Cut – testy interfejsu</title>
+</head>
+<body>
+  <pre id="out">…</pre>
+  <script type="module">
+    // ?t=nazwa1,nazwa2 – ładuje tests/web/<nazwa>.test.js i uruchamia zarejestrowane testy.
+    import { run } from "./runner.js";
+    const out = document.getElementById("out");
+    const names = (new URLSearchParams(location.search).get("t") || "").split(",").filter(Boolean);
+    let lines = [];
+    try {
+      for (const n of names) await import(`./${n}.test.js`);
+      lines = await run();
+    } catch (err) {
+      lines = [`FAIL import: ${err?.message ?? err}`, "DONE pass=0 fail=1"];
+    }
+    out.textContent = lines.join("\n");
+    // Wynik dla run.ps1 (serwer testowy zapisuje go i kończy pracę).
+    fetch("/__result", { method: "POST", body: out.textContent }).catch(() => {});
+  </script>
+</body>
+</html>
