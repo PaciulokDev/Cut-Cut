@@ -268,8 +268,10 @@ export function createCompositor(canvas) {
   }
 
   /** frame = { a: Layer|null, b?: Layer, transition?: { type, progress }, edge?: { color, amount } }. */
+  let lastFrame = null;
   C.draw = (frame) => {
     if (C.lost || !C.w) return;
+    lastFrame = frame;
     const layers = [frame.a, frame.b];
     layers.forEach((L, i) => {
       if (!L?.src) return;
@@ -309,8 +311,10 @@ export function createCompositor(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
-  /** Piksel płótna (x, y od lewego górnego rogu) – do testów, zaraz po draw(). */
+  /** Piksel płótna (x, y od lewego górnego rogu) – do testów; przerysowuje ostatnią klatkę,
+   *  bo bufor płótna jest czyszczony po wyświetleniu. */
   C.readPixel = (x, y) => {
+    if (lastFrame) C.draw(lastFrame);
     const px = new Uint8Array(4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(x, C.h - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
