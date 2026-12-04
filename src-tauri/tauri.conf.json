@@ -30,7 +30,9 @@
     "targets": "all",
     "icon": ["icons/icon.png", "icons/icon.ico"],
     "resources": {
-      "redist/DirectML.dll": "DirectML.dll"
+      "redist/DirectML.dll": "DirectML.dll",
+      "redist/ffmpeg.exe": "ffmpeg.exe",
+      "redist/FFMPEG-LICENSE.txt": "FFMPEG-LICENSE.txt"
     }
   }
 }
