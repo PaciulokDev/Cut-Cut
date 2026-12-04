@@ -53,7 +53,8 @@ try {
 finally {
     if ($BrowserProc -and -not $BrowserProc.HasExited) {
         # Edge uruchamia procesy potomne – zamykamy całe drzewo.
-        & taskkill /PID $BrowserProc.Id /T /F 2>&1 | Out-Null
+        # Część procesów potomnych może już nie istnieć – to nie jest błąd testów.
+        try { & taskkill /PID $BrowserProc.Id /T /F 2>&1 | Out-Null } catch { }
     }
     if ($Server -and -not $Server.HasExited) { Stop-Process -Id $Server.Id -Force }
     Start-Sleep -Milliseconds 300
