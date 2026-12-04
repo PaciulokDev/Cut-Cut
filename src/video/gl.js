@@ -321,6 +321,17 @@ export function createCompositor(canvas) {
     return [...px];
   };
 
+  /** Cała klatka jako ImageData (wiersze od góry) – test zgodności podglądu z eksportem. */
+  C.readImage = () => {
+    if (lastFrame) C.draw(lastFrame);
+    const w = C.w, h = C.h, buf = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    const out = new ImageData(w, h), row = w * 4;
+    for (let y = 0; y < h; y++) out.data.set(buf.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+    return out;
+  };
+
   init();
   return C;
 }

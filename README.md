@@ -15,14 +15,82 @@ src/                 interfejs – bez bundlera
     heal.js          korektor punktowy (dobór łatki + wtapianie Poissona)
     ink.js           rysunki i tekst: rysowanie, trafienia, nakładanie przy eksporcie
     io.js            wywołania Rust, formaty, okna plików
+  video/             obszar „Wideo”
+    video.js         kontroler: stan projektu, historia, autozapis, galeria, skróty, menu
+    model.js         projekt jako czyste funkcje: ścieżki V1/T1/A1/A2, cięcie, tempo, przejścia
+    player.js        podgląd: dwa ukryte <video> + Web Audio, przewijanie z dokładnością do klatki
+    gl.js            kompozytor WebGL2: dopasowanie kadru, LUT 3D kolorów, przejścia jak xfade
+    color.js         korekcja kolorów jako funkcja → LUT dla podglądu i plik .cube dla FFmpeg
+    timeline.js      oś czasu: przycinanie, przesuwanie, przyciąganie, miniatury, fala dźwięku
+    inspector.js     panel właściwości: projekt, klip, kolor, przejście, element dźwięku
+    overlays.js      tekst i obiekty na T1: rysowanie, uchwyty, PNG do eksportu
+    export.js        presety, opis zadania FFmpeg (film, klatka, dźwięk), okno eksportu
+    gallery.js       dolny pasek plików
+    io.js            wywołania Rust (FFmpeg, okna plików)
 src-tauri/src/
+  ffmpeg.rs          uruchamianie FFmpeg: postęp, anulowanie, sprzątanie przy zamknięciu
+  media.rs           opis pliku (ffprobe), miniatury, fala dźwięku, kopia robocza do podglądu
+  render.rs          eksport: oś czasu → graf filtrów FFmpeg (czysta funkcja `plan`)
   imaging.rs         wczytywanie/zapis obrazów (komendy load_image, save_image)
   wic.rs             dekodowanie kodekami Windows (HEIC, RAW, AVIF, JXR…)
   segment.rs         usuwanie tła – modele AI przez ONNX Runtime, pobieranie modeli
   matte.rs           dopracowanie maski: filtr prowadzony + odzyskiwanie koloru krawędzi
 src-tauri/redist/
   DirectML.dll       dołączany do instalatora (obliczenia AI na karcie graficznej)
+  ffmpeg.exe         dołączany do instalatora (scripts/get-ffmpeg.ps1, poza repozytorium)
+tests/web/           testy interfejsu w headless Edge (run.ps1, parity.ps1, shot.ps1)
 ```
+
+## Wideo
+
+Montaż wielu klipów na osi czasu: **V1** – obraz (klipy jeden za drugim), **T1** – tekst i
+obiekty w wybranym czasie, **A1** – dźwięk odłączony od klipów, **A2** – muzyka i inne nagrania.
+
+- **Cięcie i przycinanie:** S tnie pod głowicą, krawędzie klipów przeciąga się myszą
+  (przyciąganie do głowicy i sąsiadów, Shift wyłącza), klipy przestawia się przeciągnięciem.
+- **Tempo** 0,25–4× (dźwięk bez zmiany wysokości), **głośność** 0–200 %, narastanie i wyciszanie.
+- **Dźwięk:** „Odłącz dźwięk” przenosi go na A1 (można go przesunąć i edytować osobno);
+  „Eksportuj dźwięk” zapisuje WAV/MP3 na pulpit, „Wyślij do Dźwięku” otwiera go w obszarze
+  Dźwięk, a „Wróć do filmu” podmienia dźwięk na osi.
+- **Przejścia:** przenikanie, przez czerń / biel, wycieranie, przesunięcie, koło (0,2–2 s);
+  początek i koniec filmu z czerni / do czerni lub bieli.
+- **Kolory:** jasność, kontrast, gamma, nasycenie, temperatura, odcień i filtry ze Zdjęć;
+  „\\” (przytrzymany) pokazuje oryginał, „Skopiuj kolory na wszystkie klipy”.
+- **Tekst i obiekty:** strzałka, linia, prostokąt, elipsa, tekst, pisak – z czasem pojawienia,
+  długością i płynnym pojawianiem się; edycja jak w Zdjęciach (uchwyty, obrót, panel Element).
+- **Eksport (Ctrl+E):** presety YouTube 1080p / 4K, TikTok / Reels / Shorts (9:16),
+  Instagram 4:5 i 1:1 albo „Własne”: MP4, MOV, MKV, WebM, GIF; H.264, H.265, AV1, VP9,
+  ProRes; kodowanie na karcie graficznej (NVENC, Quick Sync, AMF – gdy działa na tym
+  komputerze); rozdzielczość, FPS, jakość lub bitrate, dźwięk AAC / MP3 / Opus / PCM / FLAC.
+  Postęp z szacowanym czasem, „Anuluj” usuwa niedokończony plik.
+- **Klatka:** bieżąca klatka jako PNG/JPG na pulpit, „Zapisz jako…” albo do obszaru Zdjęcia.
+- Projekt zapisuje się sam (localStorage) i wraca po ponownym uruchomieniu; brakujące pliki
+  są oznaczone. Pliki, których WebView2 nie odtworzy (np. HEVC bez rozszerzenia, MKV, AVI),
+  dostają kopię roboczą H.264 720p tylko do podglądu – eksport zawsze czyta oryginał.
+
+Skróty: Spacja – odtwarzanie, ←/→ – klatka, Shift+←/→ – sekunda, Home/End, S – cięcie,
+Delete – usuń, +/− – powiększenie osi, V – zaznaczanie, T – tekst, Esc – koniec rysowania,
+Ctrl+Z / Ctrl+Y, Ctrl+O – dodaj pliki, Ctrl+E – eksport.
+
+**Podgląd a eksport:** podgląd składa obraz w WebGL (te same wzory przejść co `xfade`
+w FFmpeg, kolory przez tę samą tabelę LUT co `lut3d`), eksport buduje graf filtrów FFmpeg
+z tego samego opisu osi. `tests/web/parity.ps1` porównuje klatki z obu dróg.
+
+### FFmpeg i licencja
+
+Obszar Wideo używa FFmpeg 9.1 (kompilacja „essentials” Gyan Doshi, GPLv3) uruchamianego jako
+osobny program – `ffmpeg.exe` leży obok `cut-cut.exe`. Pobranie przed pierwszą kompilacją:
+
+```powershell
+.\scripts\get-ffmpeg.ps1    # src-tauri\redist\ffmpeg.exe + FFMPEG-LICENSE.txt (suma SHA-256 sprawdzana)
+```
+
+Instalator dołącza `ffmpeg.exe` i tekst licencji GPLv3 (`FFMPEG-LICENSE.txt`). Rozpowszechniając
+instalator, trzeba też udostępnić źródła tej kompilacji FFmpeg – są na
+[ffmpeg.org](https://ffmpeg.org/download.html) i w wydaniu
+[GyanD/codexffmpeg 9.1](https://github.com/GyanD/codexffmpeg/releases/tag/9.1).
+Bez `ffmpeg.exe` obszar Wideo pokazuje komunikat, a Zdjęcia działają normalnie.
+`CUTCUT_FFMPEG` wskazuje inny plik `ffmpeg.exe` (testy, wersja deweloperska).
 
 ## Formaty zdjęć
 
@@ -81,6 +149,19 @@ cargo test models_separate -- --ignored --nocapture
 # porównanie modeli na własnych zdjęciach – podglądy trafią do katalog\out
 $env:CUTCUT_PHOTOS = "katalog_ze_zdjęciami"
 cargo test compare -- --ignored --nocapture
+
+# testy eksportu wideo na prawdziwym FFmpeg
+$env:CUTCUT_FFMPEG = "$PWD\redist\ffmpeg.exe"
+cargo test -- --ignored --skip models --skip compare --skip memory
+```
+
+Interfejs (headless Edge, z katalogu repozytorium; wymaga Pythona do serwera testów):
+
+```powershell
+.\tests\web\vd-fixtures.ps1          # pliki testowe obszaru Wideo (raz, FFmpeg z redist)
+.\tests\web\run.ps1 -Gpu             # wszystkie testy; -Test vd-export,vd-timeline – wybrane
+.\tests\web\parity.ps1               # klatki podglądu WebGL vs eksport FFmpeg (różnice w %TEMP%\cutcut-parity)
+.\tests\web\shot.ps1 -Page "vd-shot.html?files=vd-fixtures/red.mp4&clips=1&demo=1" -Out zrzut.png
 ```
 
 ## Wymagania (Windows)

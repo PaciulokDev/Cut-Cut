@@ -1195,6 +1195,94 @@ mod tests {
         assert!(diff <= 6, "różnica {diff}");
     }
 
+    /// Zgodność podglądu z eksportem – uruchamiane przez tests/web/parity.ps1, który zapisuje
+    /// klatki podglądu (PNG z kompozytora WebGL) i opisy tych samych klatek (`sliceJob`).
+    /// CUTCUT_PARITY – plik JSON strony, CUTCUT_PARITY_BASE – katalog dla ścieżek względnych.
+    #[test]
+    #[ignore = "uruchamia tests/web/parity.ps1"]
+    fn parity_frames() {
+        use base64::Engine as _;
+        #[derive(Deserialize)]
+        struct Frame { t: f64, limit: f64, preview: String, job: RenderJob }
+        #[derive(Deserialize)]
+        struct Page { frames: Vec<Frame>, error: Option<String> }
+
+        let Ok(json) = std::env::var("CUTCUT_PARITY") else { return };
+        let json = PathBuf::from(json);
+        let dir = json.parent().unwrap().to_path_buf();
+        let base = PathBuf::from(std::env::var("CUTCUT_PARITY_BASE").expect("CUTCUT_PARITY_BASE"));
+        let page: Page = serde_json::from_slice(&std::fs::read(&json).unwrap()).unwrap();
+        if let Some(e) = page.error {
+            panic!("błąd strony: {e}");
+        }
+        assert!(!page.frames.is_empty(), "brak klatek");
+        let mut bad = Vec::new();
+        for (k, f) in page.frames.into_iter().enumerate() {
+            let mut job = f.job;
+            for c in &mut job.clips {
+                if !Path::new(&c.path).is_absolute() {
+                    c.path = base.join(&c.path).to_string_lossy().into_owned();
+                }
+            }
+            let exp = dir.join(format!("export-{k}.png"));
+            job.output.path = exp.to_string_lossy().into_owned();
+            execute(&job, &format!("t-parity-{k}"), &dir.join("tmp"), |_| {}).unwrap();
+            let prev = base64::engine::general_purpose::STANDARD.decode(&f.preview).unwrap();
+            std::fs::write(dir.join(format!("preview-{k}.png")), &prev).unwrap();
+            let a = image::open(&exp).unwrap().to_rgb8();
+            let b = image::load_from_memory(&prev).unwrap().to_rgb8();
+            assert_eq!(a.dimensions(), b.dimensions(), "rozmiar klatki t={}", f.t);
+            let mut sum = [0f64; 3];
+            let mut diff = image::RgbImage::new(a.width(), a.height());
+            for ((x, y), d) in a.pixels().zip(b.pixels()).zip(diff.pixels_mut()) {
+                for c in 0..3 {
+                    let v = (x[c] as f64 - y[c] as f64).abs();
+                    sum[c] += v;
+                    d[c] = (v * 8.0).min(255.0) as u8;
+                }
+            }
+            diff.save(dir.join(format!("diff-{k}.png"))).unwrap();
+            let n = (a.width() * a.height()) as f64;
+            let px = sum.map(|s| s / n);
+            // Bez pikseli na ostrych krawędziach (skok > 32 do sąsiada w którymkolwiek obrazie):
+            // dekoder przeglądarki i swscale inaczej interpolują chrominancję 4:2:0 na granicach
+            // kolorów. Błędy podglądu (kolory, położenie przejścia, obiekty) obejmują płaskie obszary.
+            let (w, h) = a.dimensions();
+            let edge = |img: &image::RgbImage, x: u32, y: u32| {
+                let p = img.get_pixel(x, y);
+                (x.saturating_sub(1)..=(x + 1).min(w - 1)).any(|nx| {
+                    (y.saturating_sub(1)..=(y + 1).min(h - 1)).any(|ny| {
+                        let q = img.get_pixel(nx, ny);
+                        (0..3).any(|c| (p[c] as i32 - q[c] as i32).abs() > 32)
+                    })
+                })
+            };
+            let (mut fsum, mut flat) = ([0f64; 3], 0usize);
+            for y in 0..h {
+                for x in 0..w {
+                    if edge(&a, x, y) || edge(&b, x, y) {
+                        continue;
+                    }
+                    flat += 1;
+                    let (p, q) = (a.get_pixel(x, y), b.get_pixel(x, y));
+                    for c in 0..3 {
+                        fsum[c] += (p[c] as f64 - q[c] as f64).abs();
+                    }
+                }
+            }
+            assert!(flat as f64 > n * 0.5, "za mało płaskich pikseli t={}", f.t);
+            let mean = fsum.map(|s| s / flat as f64);
+            println!(
+                "t={:.2}: średnia różnica R {:.2}  G {:.2}  B {:.2}  (limit {}; {:.0} % pikseli poza krawędziami; wszystkie: {:.2} {:.2} {:.2})",
+                f.t, mean[0], mean[1], mean[2], f.limit, 100.0 * flat as f64 / n, px[0], px[1], px[2]
+            );
+            if mean.iter().any(|&m| m >= f.limit) {
+                bad.push(format!("t={} {:?}", f.t, mean));
+            }
+        }
+        assert!(bad.is_empty(), "podgląd różni się od eksportu: {bad:?} (pliki w {})", dir.display());
+    }
+
     fn identity_cube() -> String {
         let mut s = String::from("LUT_3D_SIZE 2\n");
         for b in 0..2 { for g in 0..2 { for r in 0..2 { s.push_str(&format!("{r} {g} {b}\n")); } } }

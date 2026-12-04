@@ -112,14 +112,14 @@ test("sliceJob: początek i koniec filmu, obiekt w połowie pojawiania", async (
   eq([a.clips[0].srcIn, a.output.seek, a.intro.kind, a.outro.kind], [0, 0.5, "black", "none"]);
   const b = await sliceJob(p, { container: "png" }, 3.5);
   eq([b.clips[0].srcIn, b.clips[0].srcOut, b.output.seek, b.outro.kind], [3.5, 4, 0, "white"]);
-  const c = await sliceJob(p, { container: "png" }, 2.25);
+  const c = await sliceJob(p, { container: "png" }, 2.4); // klatka 72, alfa 0,8
   eq(c.overlays.length, 1);
   eq([c.overlays[0].start, c.overlays[0].fade], [0, 0]);
   const bytes = Uint8Array.from(atob(c.overlays[0].png), (x) => x.charCodeAt(0));
   const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
   const cv = new OffscreenCanvas(bmp.width, bmp.height), g = cv.getContext("2d");
   g.drawImage(bmp, 0, 0);
-  near(g.getImageData(760, 540, 1, 1).data[3], 128, 3, "alfa w połowie pojawiania");
+  near(g.getImageData(760, 540, 1, 1).data[3], 204, 3, "alfa w trakcie pojawiania");
 });
 
 test("audioJob elementu A2", () => {
@@ -271,7 +271,8 @@ test("klatka na pulpit", async () => {
   eq(log.frame.length, 1);
   const o = log.frame[0].output;
   eq([o.path, o.container, o.w, o.h], ["C:\\Users\\Test\\Desktop\\film_01-12-06.png", "png", 1920, 1080]);
-  near(log.frame[0].clips[0].srcIn + o.seek, 72.27, 1e-6);
+  // 72,27 s przy 25 kl./s = klatka 1806 (72,24–72,28) – ta, którą widać w podglądzie.
+  near(log.frame[0].clips[0].srcIn + o.seek, 72.24, 1e-6);
   await sleep(0);
   ok(toasts(a).some((t) => t.includes("Zapisano na pulpicie: film_01-12-06.png")), toasts(a).join(" | "));
   ok(!q(a, ".vd-menu"), "menu nie zamknięte");

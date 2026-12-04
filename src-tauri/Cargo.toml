@@ -31,6 +31,10 @@ windows = { version = "0.62", features = [
   "Win32_System_Variant",
 ] }
 
+[dev-dependencies]
+# Test zgodności podglądu z eksportem czyta wynik strony (tests/web/parity.ps1).
+serde_json = "1"
+
 [profile.dev]
 # Własny kod (dopracowanie maski) też musi być szybki przy cargo run.
 opt-level = 2

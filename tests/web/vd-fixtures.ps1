@@ -22,4 +22,7 @@ function Make([string]$name, [string[]]$ffArgs) {
 $V = @("-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "12", "-preset", "veryfast", "-movflags", "+faststart")
 Make "red.mp4" (@("-f", "lavfi", "-i", "color=red:s=320x180:r=30:d=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=2") + $V + @("-c:a", "aac", "-shortest"))
 Make "blue.mp4" (@("-f", "lavfi", "-i", "color=blue:s=320x180:r=30:d=2") + $V)
+# Wzorce do testu zgodności podglądu z eksportem (parity.ps1): wiele kolorów i ruch.
+Make "pattern.mp4" (@("-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2") + $V)
+Make "pattern2.mp4" (@("-f", "lavfi", "-i", "testsrc=s=320x180:r=30:d=2") + $V)
 Make "red.jpg" @("-f", "lavfi", "-i", "color=red:s=320x180", "-frames:v", "1", "-update", "1")

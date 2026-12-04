@@ -163,7 +163,8 @@ export async function buildJob(p, s, outPath) {
  */
 export async function sliceJob(p, s, t) {
   const D = M.duration(p), fps = p.canvas.fps || 30, f = 1 / fps;
-  t = clamp(t, 0, Math.max(0, D - f));
+  // Podgląd pokazuje klatkę, która zaczęła się przed t; -ss w FFmpeg wziąłby następną.
+  t = clamp(Math.floor(t * fps + 1e-6) / fps, 0, Math.max(0, D - f));
   const lay = M.layout(p);
   const introOn = p.intro.type !== "none" && p.intro.duration > 0 && t < p.intro.duration;
   const outroOn = p.outro.type !== "none" && p.outro.duration > 0 && t >= D - p.outro.duration;

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Cut Cut – zgodność podglądu z eksportem</title>
+</head>
+<body>
+  <script type="module">
+    // Klatki podglądu (kompozytor WebGL + obiekty T1 jak w aplikacji) i opisy tych samych klatek
+    // dla FFmpeg (sliceJob). Wynik (JSON) idzie do POST /__result; resztę robi tests/web/parity.ps1.
+    import * as M from "/src/video/model.js";
+    import { createCompositor } from "/src/video/gl.js";
+    import { createPlayer } from "/src/video/player.js";
+    import { sliceJob } from "/src/video/export.js";
+    import * as Ink from "/src/photo/ink.js";
+
+    const out = { frames: [], error: null };
+    try {
+      const info = (name) => ({
+        path: `vd-fixtures/${name}`, duration: 2, container: "mov,mp4",
+        video: { w: 320, h: 180, fps: 30, codec: "h264", pix_fmt: "yuv420p", rotation: 0 }, audio: null,
+      });
+      const p = M.newProject();
+      M.insertClip(p, M.addMedia(p, info("pattern.mp4")).id);
+      M.insertClip(p, M.addMedia(p, info("pattern2.mp4")).id);
+      Object.assign(p.v1[0].color, { bright: 30, sat: -40, temp: 50 });
+      M.setTransition(p, p.v1[1].id, "wipeleft", 1);
+      M.addOverlay(p, { t: "arrow", c: "#ff3b30", w: 8, a: [40, 140], b: [280, 40] }, 0, 3);
+
+      const canvas = document.createElement("canvas");
+      const compositor = createCompositor(canvas);
+      compositor.resize(p.canvas.w, p.canvas.h);
+      const player = createPlayer({
+        compositor,
+        getProject: () => p,
+        srcOf: (m) => "/tests/web/" + m.previewPath,
+        drawOverlays: () => {},
+        onTime: () => {},
+        onEnded: () => {},
+      });
+      // [czas, dopuszczalna średnia różnica /255]: przed przejściem, w przejściu, po.
+      for (const [t, limit] of [[0.5, 2], [1.5, 4], [2.5, 2]]) {
+        await player.seek(t);
+        const cv = new OffscreenCanvas(p.canvas.w, p.canvas.h), g = cv.getContext("2d");
+        g.putImageData(compositor.readImage(), 0, 0);
+        // Obiekty jak overlays.draw w aplikacji: osobna warstwa nad obrazem.
+        const ink = new OffscreenCanvas(p.canvas.w, p.canvas.h), gi = ink.getContext("2d");
+        for (const { overlay, alpha } of M.overlaysAt(p, t)) {
+          gi.globalAlpha = alpha;
+          Ink.drawMarks(gi, [overlay.mark]);
+        }
+        g.drawImage(ink, 0, 0);
+        const bytes = new Uint8Array(await (await cv.convertToBlob({ type: "image/png" })).arrayBuffer());
+        let s = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        out.frames.push({ t, limit, preview: btoa(s), job: await sliceJob(p, { container: "png", path: "" }, t) });
+      }
+      player.destroy();
+    } catch (e) {
+      out.error = String(e?.stack ?? e);
+    }
+    document.title = "done";
+    fetch("/__result", { method: "POST", body: JSON.stringify(out) }).catch(() => {});
+  </script>
+</body>
+</html>
