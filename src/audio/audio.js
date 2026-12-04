@@ -1226,6 +1226,17 @@ document.addEventListener("workspacechange", (e) => {
   if (e.detail === "audio") wave.resize();
 });
 
+// Zamknięcie okna: nagrania z mikrofonu istnieją tylko w pamięci, więc pytamy o każde niewyeksportowane.
+app.onBeforeClose?.(async () => {
+  const dirty = lib.items.filter(isDirty);
+  if (!rec.active && !dirty.length) return true;
+  const names = dirty.slice(0, 3).map((it) => `„${it.name}”`).join(", ") + (dirty.length > 3 ? ` i ${dirty.length - 3} inne` : "");
+  const what = rec.active
+    ? "Trwa nagrywanie – zamknięcie je przerwie i nagranie przepadnie."
+    : `Niewyeksportowane zmiany: ${names}. Po zamknięciu przepadną.`;
+  return IO.ask(`${what} Zamknąć Cut Cut?`, "Zamknąć Cut Cut?", "Zamknij", "Anuluj");
+});
+
 /* ============================== API dla innych obszarów ============================== */
 
 app.audio = {

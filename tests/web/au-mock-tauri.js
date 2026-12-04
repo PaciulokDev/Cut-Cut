@@ -1,7 +1,7 @@
 // Atrapa window.__TAURI__ dla testów obszaru Dźwięk (ładowana przed skryptami aplikacji).
 // Stan i wywołania: window.__mock = { calls: [], open: [...ścieżki], save: "ścieżka", ask: true }.
 (function () {
-  const mock = (window.__mock = { calls: [], open: null, save: null, ask: true });
+  const mock = (window.__mock = { calls: [], open: null, save: null, ask: true, asked: [], closeRequested: null });
 
   /** Syntetyczne „nagranie mowy”: wybuchy tonu z przerwami + lekki szum. */
   function speech(path) {
@@ -55,7 +55,17 @@
     dialog: {
       open: async () => mock.open,
       save: async () => mock.save,
-      ask: async () => mock.ask,
+      ask: async (message) => (mock.asked.push(message), mock.ask),
+    },
+    window: {
+      getCurrentWindow: () => ({
+        minimize: async () => {},
+        toggleMaximize: async () => {},
+        close: async () => {},
+        isMaximized: async () => false,
+        onResized: async () => () => {},
+        onCloseRequested: async (cb) => ((mock.closeRequested = cb), () => {}),
+      }),
     },
     webview: { getCurrentWebview: () => ({ onDragDropEvent: (cb) => (mock.drop = cb) }) },
   };
