@@ -5,6 +5,7 @@ mod audio;
 mod ffmpeg;
 mod imaging;
 mod matte;
+mod media;
 mod render;
 mod segment;
 #[cfg(windows)]
@@ -19,6 +20,10 @@ fn main() {
             ffmpeg::ffmpeg_cancel,
             imaging::load_image,
             imaging::save_image,
+            media::media_probe,
+            media::media_proxy,
+            media::media_thumbs,
+            media::media_waveform,
             segment::bg_models,
             segment::download_bg_model,
             segment::remove_background,

@@ -3,3 +3,4 @@ src-tauri/gen/
 src-tauri/redist/ffmpeg.exe
 src-tauri/redist/FFMPEG-LICENSE.txt
 .superpowers/
+tests/web/vd-fixtures/
