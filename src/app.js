@@ -51,10 +51,17 @@ function toast(message, kind = "info") {
   item.addEventListener("transitionend", () => item.remove());
 }
 
+/* Strażnicy zamknięcia okna: async () => true (można zamknąć) | false (zostań). */
+const closeGuards = [];
+
 /* Wspólne API dla modułów obszarów roboczych. */
 window.CutCut = {
   activate,
   toast,
+  /** Rejestruje pytanie przed zamknięciem okna (np. o niewyeksportowane zmiany). */
+  onBeforeClose(guard) {
+    closeGuards.push(guard);
+  },
   get current() {
     return current;
   },
@@ -107,6 +114,19 @@ document.addEventListener("contextmenu", (e) => {
   for (const btn of $$(".wc")) {
     btn.addEventListener("click", () => actions[btn.dataset.action]?.());
   }
+
+  // × i Alt+F4 przechodzą tędy; bez preventDefault Tauri niszczy okno (core:window:allow-destroy).
+  win.onCloseRequested(async (e) => {
+    for (const guard of closeGuards) {
+      let ok = true;
+      try {
+        ok = await guard();
+      } catch (err) {
+        console.error(err);
+      }
+      if (!ok) return e.preventDefault();
+    }
+  });
 
   const syncMaximized = async () => {
     document.body.classList.toggle("maximized", await win.isMaximized());

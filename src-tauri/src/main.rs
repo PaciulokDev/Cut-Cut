@@ -14,10 +14,19 @@ mod wic;
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Okno ładuje wyłącznie własne pliki aplikacji, więc mikrofonowi (zakładka Dźwięk)
+        // zezwalamy bez okienka WebView2. Zgoda Windows (Prywatność → Mikrofon) nadal obowiązuje.
+        .on_permission_request(|_, kind| match kind {
+            tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+            _ => tauri::webview::PermissionResponse::Default,
+        })
         .invoke_handler(tauri::generate_handler![
             audio::audio_load,
             audio::ffmpeg_status,
             ffmpeg::ffmpeg_cancel,
+            audio::audio_save,
+            audio::audio_denoise,
+            audio::audio_temp_path,
             imaging::load_image,
             imaging::save_image,
             media::media_probe,
