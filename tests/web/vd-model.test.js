@@ -19,9 +19,37 @@ test("pierwszy klip ustawia kanwę", () => {
   const m = M.addMedia(p, info(0, 5, { w: 1080, h: 1920, fps: 29.97 }));
   eq(p.canvas.auto, true, "samo dodanie do galerii nie zmienia kanwy");
   M.insertClip(p, m.id);
-  eq(p.canvas, { w: 1080, h: 1920, fps: 29.97, auto: false });
+  eq(p.canvas, { w: 1080, h: 1920, fps: 29.97, auto: true });
   M.insertClip(p, M.addMedia(p, info(1, 5, { w: 640, h: 480, fps: 25 })).id);
   eq(p.canvas.w, 1080, "kolejny klip nie zmienia kanwy");
+});
+
+test("kanwa podąża za pierwszym klipem, dopóki nie wybrano formatu", () => {
+  const p = M.newProject();
+  M.insertClip(p, M.addMedia(p, info(0, 5, { w: 1080, h: 1920, fps: 30 })).id);
+  const b = M.insertClip(p, M.addMedia(p, info(1, 5, { w: 640, h: 480, fps: 25 })).id);
+  M.moveClip(p, b.id, 0);
+  eq(p.canvas, { w: 640, h: 480, fps: 25, auto: true }, "po zmianie kolejności");
+  M.removeItem(p, b.id);
+  eq([p.canvas.w, p.canvas.h], [1080, 1920], "po usunięciu pierwszego klipu");
+  // Ręczny format zostaje mimo zmian na osi.
+  p.canvas = { w: 1080, h: 1080, fps: 30, auto: false };
+  M.insertClip(p, M.addMedia(p, info(2, 5, { w: 3840, h: 2160, fps: 60 })).id, 0);
+  eq(p.canvas, { w: 1080, h: 1080, fps: 30, auto: false });
+  // Pusta oś: nowy początek dopasowuje się znowu do materiału.
+  for (const c of [...p.v1]) M.removeItem(p, c.id);
+  eq(p.canvas.auto, true, "pusta oś nie wraca do trybu „jak materiał”");
+  M.insertClip(p, M.addMedia(p, info(3, 5, { w: 1280, h: 720, fps: 50 })).id);
+  eq(p.canvas, { w: 1280, h: 720, fps: 50, auto: true });
+});
+
+test("przywrócony projekt z pustą osią podąża za materiałem", () => {
+  const p = M.newProject();
+  p.canvas = { w: 1080, h: 1920, fps: 30, auto: false };
+  const r = M.restore(M.serialize(p));
+  eq(r.canvas.auto, true);
+  M.insertClip(r, M.addMedia(r, info(0, 5, { w: 1920, h: 1080, fps: 30 })).id);
+  eq([r.canvas.w, r.canvas.h], [1920, 1080]);
 });
 
 test("nieparzyste źródło → parzysta kanwa", () => {

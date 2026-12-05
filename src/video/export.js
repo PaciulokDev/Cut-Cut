@@ -15,6 +15,8 @@ const even = (v) => Math.max(2, Math.floor(v) & ~1);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export const PRESETS = [
+  // Rozmiar i FPS projektu (czyli materiału, gdy projekt jest „jak materiał”), jakość zamiast bitrate.
+  { id: "source", label: "Jak materiał" },
   { id: "yt1080", label: "YouTube 1080p", w: 1920, h: 1080, fps: "project≤60", container: "mp4", vcodec: "h264", kbps: (fps) => (fps > 30 ? 18000 : 12000), acodec: "aac", akbps: 384 },
   { id: "yt4k", label: "YouTube 4K", w: 3840, h: 2160, fps: "project≤60", container: "mp4", vcodec: "h264", kbps: (fps) => (fps > 30 ? 68000 : 45000), acodec: "aac", akbps: 384 },
   { id: "vertical", label: "TikTok / Reels / Shorts", w: 1080, h: 1920, fps: 30, container: "mp4", vcodec: "h264", kbps: () => 10000, acodec: "aac", akbps: 192 },
@@ -51,6 +53,9 @@ const containerOf = (id) => CONTAINERS.find((c) => c.id === id) ?? CONTAINERS[0]
 
 export function presetSettings(presetId, project) {
   const c = project.canvas, P = PRESETS.find((x) => x.id === presetId);
+  if (P?.id === "source") {
+    return { preset: "source", container: "mp4", vcodec: "h264", hw: null, res: 100, w: even(c.w), h: even(c.h), fps: "project", quality: 70, kbps: null, acodec: "aac", akbps: 192 };
+  }
   if (!P || P.id === "custom") {
     return { preset: "custom", container: "mp4", vcodec: "h264", hw: null, res: 100, w: even(c.w), h: even(c.h), fps: "project", quality: 70, kbps: null, acodec: "aac", akbps: 192 };
   }
@@ -261,21 +266,15 @@ const el = (tag, cls, text) => {
 const fmtMb = (kbps) => `${(kbps / 1000).toLocaleString("pl-PL", { maximumFractionDigits: 1 })} Mb/s`;
 const fmtFps = (f) => String(f).replace(".", ",");
 
-/** Domyślny preset pasujący do proporcji projektu. */
-function defaultPreset(p) {
-  const r = p.canvas.w / p.canvas.h;
-  const near = (x) => Math.abs(r - x) < 0.01;
-  return near(9 / 16) ? "vertical" : near(4 / 5) ? "ig45" : near(1) ? "ig11" : "yt1080";
-}
-
 function loadSettings(p) {
   let saved = null;
   try {
     saved = JSON.parse(localStorage.getItem(KEY));
   } catch {}
-  if (!saved?.preset || !PRESETS.some((x) => x.id === saved.preset)) return presetSettings(defaultPreset(p), p);
-  if (saved.preset !== "custom") return presetSettings(saved.preset, p);
-  return normalize({ ...presetSettings("custom", p), ...saved });
+  if (!saved?.preset || !PRESETS.some((x) => x.id === saved.preset)) return presetSettings("source", p);
+  const s = saved.preset === "custom" ? normalize({ ...presetSettings("custom", p), ...saved }) : presetSettings(saved.preset, p);
+  // Zapamiętany preset o innych proporcjach niż projekt (np. TikTok po filmie 16:9) – jak materiał.
+  return aspectMismatch(s, p) ? presetSettings("source", p) : s;
 }
 
 /**
@@ -450,6 +449,7 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
     const isCustom = s.preset === "custom";
     sub.textContent = `${IO.fmtDur(D)} · ${p.v1.length} ${p.v1.length === 1 ? "klip" : p.v1.length < 5 ? "klipy" : "klipów"} · projekt ${p.canvas.w}×${p.canvas.h}`;
     for (const b of presets.children) b.classList.toggle("active", b.dataset.preset === s.preset);
+    presets.querySelector('[data-preset="source"] .vx-preset-spec').textContent = `${even(p.canvas.w)}×${even(p.canvas.h)} · ${fmtFps(p.canvas.fps)} kl./s`;
     warn.hidden = !aspectMismatch(s, p);
     warnText.textContent = `Proporcje wyniku (${w}×${h}) różnią się od projektu (${p.canvas.w}×${p.canvas.h}) – obraz zostanie dopasowany wg ustawień klipów.`;
 

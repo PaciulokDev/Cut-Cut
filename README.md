@@ -70,7 +70,12 @@ obiekty w wybranym czasie, **A1** – dźwięk odłączony od klipów, **A2** �
   „\\” (przytrzymany) pokazuje oryginał, „Skopiuj kolory na wszystkie klipy”.
 - **Tekst i obiekty:** strzałka, linia, prostokąt, elipsa, tekst, pisak – z czasem pojawienia,
   długością i płynnym pojawianiem się; edycja jak w Zdjęciach (uchwyty, obrót, panel Element).
-- **Eksport (Ctrl+E):** presety YouTube 1080p / 4K, TikTok / Reels / Shorts (9:16),
+- **Proporcje projektu „jak materiał”:** rozmiar i FPS projektu biorą się z pierwszego klipu
+  na V1 (także po zmianie kolejności), dopóki w panelu Projekt nie wybierze się formatu
+  (16:9, 9:16, 1:1, 4:5), rozdzielczości albo FPS. Pusta oś wraca do trybu „jak materiał”.
+- **Eksport (Ctrl+E):** domyślnie „Jak materiał” (rozmiar i FPS projektu, H.264, jakość
+  zamiast stałego bitrate); zapamiętany preset o innych proporcjach niż projekt nie jest
+  podsuwany. Presety YouTube 1080p / 4K, TikTok / Reels / Shorts (9:16),
   Instagram 4:5 i 1:1 albo „Własne”: MP4, MOV, MKV, WebM, GIF; H.264, H.265, AV1, VP9,
   ProRes; kodowanie na karcie graficznej (NVENC, Quick Sync, AMF – gdy działa na tym
   komputerze); rozdzielczość, FPS, jakość lub bitrate, dźwięk AAC / MP3 / Opus / PCM / FLAC.

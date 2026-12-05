@@ -142,10 +142,15 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
     const P = () => getProject();
     const cv = () => P().canvas;
     const setCanvas = (p, c) => (p.canvas = { ...p.canvas, ...c, auto: false });
-    const fmt = chips(FORMATS.map((f) => ({ label: f.id, value: f.id })), {
-      get: () => formatOf(cv())?.id ?? "",
-      set: (p, id) => setCanvas(p, canvasForFormat(p.canvas, FORMATS.find((f) => f.id === id))),
-      cls: "seg",
+    // „Jak materiał” – rozmiar i FPS pierwszego klipu (M.fitCanvas); pozostałe wyłączają ten tryb.
+    const fmt = chips([{ label: "Jak materiał", value: "auto" }, ...FORMATS.map((f) => ({ label: f.id, value: f.id }))], {
+      get: () => (cv().auto ? "auto" : formatOf(cv())?.id ?? ""),
+      set: (p, id) => {
+        if (id !== "auto") return setCanvas(p, canvasForFormat(p.canvas, FORMATS.find((f) => f.id === id)));
+        p.canvas.auto = true;
+        M.fitCanvas(p);
+      },
+      cls: "seg vi-formats",
     });
     const res = chips(SHORT_SIDES.map((s) => ({ label: `${s}p`, value: s })), {
       get: () => Math.min(cv().w, cv().h),
@@ -179,7 +184,7 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
     const box = document.createElement("div");
     box.id = "vi-project";
     box.append(
-      section("Format", fmt, hint(() => `Rozdzielczość: ${cv().w} × ${cv().h}`)),
+      section("Format", fmt, hint(() => `Rozdzielczość: ${cv().w} × ${cv().h}` + (cv().auto ? (P().v1.length ? " – jak pierwszy klip" : " – dopasuje się do pierwszego klipu") : ""))),
       section("Rozdzielczość", res),
       section("Klatki na sekundę", fps),
       section("Początek filmu", ...edge("intro", ["Z czerni", "Z bieli"])),

@@ -22,7 +22,14 @@ test("preset YouTube 1080p przy 60 fps", () => {
   const s30 = presetSettings("yt1080", project([4], { fps: 25 }));
   eq([s30.fps, s30.kbps], [25, 12000]);
   eq(presetSettings("yt1080", project([4], { fps: 120 })).fps, 60);
-  eq(PRESETS.map((x) => x.id), ["yt1080", "yt4k", "vertical", "ig45", "ig11", "custom"]);
+  eq(PRESETS.map((x) => x.id), ["source", "yt1080", "yt4k", "vertical", "ig45", "ig11", "custom"]);
+});
+
+test("preset „Jak materiał” = rozmiar i FPS projektu", () => {
+  const p = project([4], { w: 1080, h: 1920, fps: 25 });
+  const s = presetSettings("source", p);
+  eq([s.preset, s.container, s.vcodec, s.res, s.fps, s.kbps, s.acodec], ["source", "mp4", "h264", 100, "project", null, "aac"]);
+  ok(!aspectMismatch(s, p), "ostrzeżenie dla „Jak materiał”");
 });
 
 test("preset pionowy na projekcie 16:9 → mismatch", () => {
@@ -159,7 +166,8 @@ test("okno: preset, ostrzeżenie formatu i zmiana formatu projektu", async () =>
   q(a, "#vd-export").click();
   await sleep(0);
   ok(q(a, "#vd-export-dlg").open, "okno zamknięte");
-  ok(q(a, '.vx-preset[data-preset="yt1080"].active'), "domyślny preset");
+  ok(q(a, '.vx-preset[data-preset="source"].active'), "domyślny preset");
+  eq(q(a, '.vx-preset[data-preset="source"] .vx-preset-spec').textContent, "1920×1080 · 30 kl./s");
   ok(q(a, ".vx-warn").hidden, "ostrzeżenie przy zgodnym formacie");
   q(a, '.vx-preset[data-preset="vertical"]').click();
   ok(!q(a, ".vx-warn").hidden, "brak ostrzeżenia 9:16");
@@ -368,5 +376,22 @@ test("okno: przełączenie obszaru zamyka okno, w trakcie eksportu wraca do Wide
   a.win.CutCut.activate("photo");
   eq(a.win.CutCut.current, "video");
   ok(q(a, "#vd-export-dlg").open, "okno zamknięte w trakcie eksportu");
+  a.frame.remove();
+});
+
+test("okno: zapamiętany preset o innych proporcjach → „Jak materiał”", async () => {
+  localStorage.setItem("cutcut.video.export", JSON.stringify({ preset: "vertical" }));
+  const h = defaultHandlers();
+  h.media_probe = ({ path }) => mediaInfo(path, { duration: 4, w: 1920, h: 1080 });
+  localStorage.removeItem("cutcut.video.project");
+  const a = await loadApp(h);
+  const [m] = await a.video.addPaths(["C:/a.mp4"]);
+  a.video.activateMedia(m.id);
+  q(a, "#vd-export").click();
+  ok(q(a, '.vx-preset[data-preset="source"].active'), "preset 9:16 dla filmu 16:9");
+  q(a, "#vd-export-dlg").close();
+  localStorage.setItem("cutcut.video.export", JSON.stringify({ preset: "yt4k" }));
+  q(a, "#vd-export").click();
+  ok(q(a, '.vx-preset[data-preset="yt4k"].active'), "zgodny zapamiętany preset pominięty");
   a.frame.remove();
 });

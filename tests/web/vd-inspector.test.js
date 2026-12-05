@@ -71,6 +71,10 @@ test("zmiana formatu na 9:16", async () => {
   eq([a.video.V.p.canvas.w, a.video.V.p.canvas.h], [1080, 1350]);
   chip(a, "#vi-project", "720p").click();
   eq([a.video.V.p.canvas.w, a.video.V.p.canvas.h], [720, 900]);
+  ok(!chip(a, "#vi-project", "Jak materiał").classList.contains("active"), "„Jak materiał” aktywne po ręcznym formacie");
+  chip(a, "#vi-project", "Jak materiał").click();
+  eq(a.video.V.p.canvas, { w: 1920, h: 1080, fps: 30, auto: true });
+  ok(chip(a, "#vi-project", "Jak materiał").classList.contains("active"), "„Jak materiał” nieaktywne");
   a.frame.remove();
 });
 

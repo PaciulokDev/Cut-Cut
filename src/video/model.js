@@ -132,12 +132,26 @@ export function activeAt(p, t) {
 
 /* ------------------------------ V1 ------------------------------ */
 
+/**
+ * Kanwa „jak materiał” (canvas.auto): rozmiar i FPS pierwszego klipu V1. Wybór formatu,
+ * rozdzielczości albo FPS w panelu Projekt wyłącza tryb; pusta oś włącza go z powrotem,
+ * więc nowy montaż zawsze zaczyna od proporcji materiału.
+ */
+export function fitCanvas(p) {
+  if (!p.v1.length) {
+    p.canvas.auto = true;
+    return;
+  }
+  if (!p.canvas.auto) return;
+  const m = mediaOf(p, p.v1[0].media);
+  if (m?.kind === "video" && m.w > 0 && m.h > 0) {
+    p.canvas = { w: even(m.w), h: even(m.h), fps: nearestFps(m.fps || 30), auto: true };
+  }
+}
+
 export function insertClip(p, mediaId, index = p.v1.length) {
   const m = mediaOf(p, mediaId);
   if (!m) return null;
-  if (p.canvas.auto && m.kind === "video") {
-    p.canvas = { w: even(m.w), h: even(m.h), fps: nearestFps(m.fps || 30), auto: false };
-  }
   const c = {
     id: nextId(p, "c"),
     media: mediaId,
@@ -153,6 +167,7 @@ export function insertClip(p, mediaId, index = p.v1.length) {
     transition: { type: "none", duration: TRANS_DEFAULT },
   };
   p.v1.splice(clamp(index, 0, p.v1.length), 0, c);
+  fitCanvas(p);
   return c;
 }
 
@@ -161,6 +176,7 @@ export function moveClip(p, id, toIndex) {
   if (i < 0) return;
   const [c] = p.v1.splice(i, 1);
   p.v1.splice(clamp(toIndex, 0, p.v1.length), 0, c);
+  fitCanvas(p);
 }
 
 /** Tnie element w chwili t (id albo klip V1 pod t). Kawałki ≥ 1 klatka. */
@@ -227,7 +243,9 @@ export function setTransition(p, id, type, dur) {
 
 export function removeItem(p, id) {
   const f = findItem(p, id);
-  if (f) p[f.track].splice(f.index, 1);
+  if (!f) return;
+  p[f.track].splice(f.index, 1);
+  if (f.track === "v1") fitCanvas(p);
 }
 
 /* ------------------------------ A1 / A2 ------------------------------ */
@@ -380,5 +398,7 @@ export function restore(json) {
   };
   // Licznik id nie może cofnąć się poniżej istniejących.
   for (const k of arrays) for (const x of p[k]) p.seq = Math.max(p.seq, Number(String(x.id).replace(/\D/g, "")) || 0);
+  // Pusta oś: nowy montaż dopasuje się do materiału (także w projektach z wcześniejszych wersji).
+  if (!p.v1.length) p.canvas.auto = true;
   return p;
 }
