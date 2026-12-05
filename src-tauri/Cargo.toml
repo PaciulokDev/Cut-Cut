@@ -1,7 +1,9 @@
 [package]
 name = "cut-cut"
 version = "0.1.0"
-description = "Cut Cut â€“ szybka i prosta edycja wideo, zdjÄ™Ä‡ i dĹşwiÄ™ku"
+description = "Cut Cut – szybka i prosta edycja wideo, zdjęć i dźwięku"
+license = "MIT"
+repository = "https://github.com/PaciulokDev/Cut-Cut"
 edition = "2021"
 
 [build-dependencies]

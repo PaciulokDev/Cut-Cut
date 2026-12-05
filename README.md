@@ -1,6 +1,35 @@
 # Cut Cut
 
-Szybki i prosty edytor wideo, zdjęć i dźwięku. Rdzeń w Rust (Tauri 2), interfejs w HTML/CSS/JS renderowany przez systemowy WebView2.
+Szybki i prosty edytor wideo, zdjęć i dźwięku dla Windows – trzy narzędzia w jednym lekkim
+programie. Rdzeń w Rust (Tauri 2), interfejs w HTML/CSS/JS renderowany przez systemowy WebView2.
+
+*A fast, simple video, photo and audio editor for Windows, built with Rust (Tauri 2) and a
+vanilla web UI. The interface is in Polish.*
+
+## Co potrafi
+
+- **Wideo** – montaż na osi czasu (obraz, tekst i obiekty, dwie ścieżki dźwięku), cięcie,
+  tempo, przejścia, korekcja kolorów, eksport przez FFmpeg z presetami YouTube / TikTok /
+  Instagram i kodowaniem na karcie graficznej. [Więcej](#wideo)
+- **Zdjęcia** – kadrowanie, obrót, korekty i filtry w WebGL2, korektor punktowy, rysowanie
+  i tekst, usuwanie tła modelami AI liczonymi lokalnie (ONNX Runtime + DirectML), dziesiątki
+  formatów łącznie z HEIC i RAW. [Więcej](#usuwanie-tła)
+- **Dźwięk** – cięcie, przejścia, normalizacja do LUFS, korektor, usuwanie szumu, nagrywanie
+  z mikrofonu, eksport do WAV / FLAC / MP3 / AAC / OGG / Opus. [Więcej](#dźwięk)
+
+Wszystko działa na Twoim komputerze – żadnych kont, chmury ani wysyłania plików.
+
+## Szybki start
+
+```powershell
+git clone https://github.com/PaciulokDev/Cut-Cut.git
+cd Cut-Cut
+.\scripts\get-ffmpeg.ps1   # FFmpeg dla Wideo i Dźwięku
+cd src-tauri
+cargo run
+```
+
+Wymagania i szczegóły – zob. [Wymagania](#wymagania-windows) i [Uruchamianie](#uruchamianie).
 
 ## Struktura
 
@@ -224,3 +253,9 @@ cargo build --release  # zoptymalizowany plik: src-tauri\target\release\cut-cut.
 ```
 
 Podgląd samego interfejsu bez kompilacji: otwórz `src/index.html` w przeglądarce.
+
+## Licencja
+
+Kod Cut Cut jest udostępniony na licencji [MIT](LICENSE). FFmpeg (GPLv3) jest osobnym
+programem uruchamianym przez Cut Cut – zob. [FFmpeg i licencja](#ffmpeg-i-licencja).
+Modele AI mają własne licencje (Apache-2.0 / MIT) – zob. [Usuwanie tła](#usuwanie-tła).
