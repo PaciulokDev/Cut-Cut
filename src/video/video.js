@@ -704,6 +704,7 @@ function bindUi() {
   setupPlayback();
   gallery = createGallery($("#vd-gallery"), {
     onActivate: activateMedia,
+    onDragMedia: (phase, id, x, y) => timeline?.mediaDrag(phase, id, x, y),
     onRemove: removeMedia,
     onAdd: openDialog,
   });

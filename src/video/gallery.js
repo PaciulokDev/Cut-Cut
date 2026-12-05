@@ -2,12 +2,17 @@
 //
 // Kafelek dostaje „widok” medium: { id, path, kind, duration, missing, thumb?, progress? }
 // – thumb to adres obrazka, progress (0..1) to postęp kopii roboczej (null = brak paska).
+//
+// Przeciąganie kafelka na oś czasu idzie przez zdarzenia wskaźnika, nie HTML5 drag & drop:
+// w Tauri na Windows obsługa upuszczania plików z Eksploratora zastępuje mechanizm WebView2
+// i zdarzenia dragover/drop nie docierają do strony.
+// onDragMedia(phase, id, x, y): phase = "move" | "drop" | "cancel".
 
 import { fileName, fmtDur } from "./io.js";
 
 const NOTE = '<svg class="ico vg-note"><use href="#i-audio"/></svg>';
 
-export function createGallery(root, { onActivate, onDragStart, onRemove, onAdd }) {
+export function createGallery(root, { onActivate, onDragMedia, onRemove, onAdd }) {
   const items = root.querySelector(".vg-items");
   const tiles = new Map();
   let selected = null;
@@ -37,7 +42,7 @@ export function createGallery(root, { onActivate, onDragStart, onRemove, onAdd }
     if (tiles.has(m.id)) return update(m);
     const tile = document.createElement("div");
     tile.tabIndex = 0;
-    tile.draggable = true;
+    tile.draggable = false;
     tile.dataset.id = m.id;
     tile.innerHTML =
       '<div class="vg-thumb"></div><span class="vg-time"></span><span class="vg-name"></span>' +
@@ -56,11 +61,7 @@ export function createGallery(root, { onActivate, onDragStart, onRemove, onAdd }
       e.preventDefault();
       e.stopPropagation();
     });
-    tile.addEventListener("dragstart", (e) => {
-      e.dataTransfer.setData("application/x-cutcut-media", m.id);
-      e.dataTransfer.effectAllowed = "copy";
-      onDragStart?.(m.id, e);
-    });
+    tile.addEventListener("pointerdown", (e) => startDrag(e, tile, m.id));
     tiles.set(m.id, tile);
     items.appendChild(tile);
     fill(tile, m);
@@ -93,6 +94,53 @@ export function createGallery(root, { onActivate, onDragStart, onRemove, onAdd }
       e.preventDefault();
     }
   }, { passive: false });
+
+  /* Przeciąganie na oś czasu: start po 5 px ruchu, miniatura podąża za kursorem. */
+  const DRAG_START = 5;
+  function startDrag(e, tile, id) {
+    if (e.button !== 0 || e.target.closest(".strip-close") || tile.classList.contains("missing")) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let ghost = null;
+    // Puszczenie poza oknem też kończy przeciąganie.
+    try {
+      tile.setPointerCapture(e.pointerId);
+    } catch {}
+    const move = (ev) => {
+      if (!ghost) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_START) return;
+        ghost = document.createElement("div");
+        ghost.className = "vg-ghost";
+        ghost.append(tile.querySelector(".vg-thumb").cloneNode(true));
+        document.body.append(ghost);
+        document.body.classList.add("vg-dragging");
+      }
+      ghost.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY + 12}px)`;
+      onDragMedia?.("move", id, ev.clientX, ev.clientY);
+    };
+    const finish = (phase, ev) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", esc, true);
+      if (!ghost) return;
+      ghost.remove();
+      ghost = null;
+      document.body.classList.remove("vg-dragging");
+      onDragMedia?.(phase, id, ev?.clientX ?? 0, ev?.clientY ?? 0);
+    };
+    const up = (ev) => finish("drop", ev);
+    const cancel = () => finish("cancel");
+    const esc = (ev) => {
+      if (ev.key !== "Escape" || !ghost) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish("cancel");
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", esc, true);
+  }
 
   return { add, update, remove, select, ids: () => [...tiles.keys()] };
 }

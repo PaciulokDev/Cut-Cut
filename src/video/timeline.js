@@ -11,7 +11,6 @@ const ZOOM_MIN = 10, ZOOM_MAX = 400;
 const LANE_H = 24;
 const SNAP_PX = 8;
 const STEPS = [1, 2, 5, 10, 30, 60, 120, 300];
-const MEDIA_TYPE = "application/x-cutcut-media";
 const THUMB_H = 48;
 const MIN_LEN = 0.1;
 
@@ -470,24 +469,30 @@ export function createTimeline(root, { getProject, getTime, onSeek, onSelect, on
 
   /* ------------------------------ Upuszczanie z galerii ------------------------------ */
 
-  const hasMedia = (e) => [...(e.dataTransfer?.types ?? [])].includes(MEDIA_TYPE);
-  for (const [track, row] of Object.entries(rows)) {
-    row.addEventListener("dragover", (e) => {
-      if (!hasMedia(e)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      const t = timeAt(e.clientX);
-      if (track === "v1") showInsert(row, insertIndex(getProject(), t).x);
-      else showInsert(row, t);
-    });
-    row.addEventListener("dragleave", () => (insert.hidden = true));
-    row.addEventListener("drop", (e) => {
-      if (!hasMedia(e)) return;
-      e.preventDefault();
+  // Galeria przeciąga kafelek zdarzeniami wskaźnika (HTML5 drag & drop nie działa w Tauri
+  // na Windows) i woła mediaDrag(phase, id, x, y) – phase: "move" | "drop" | "cancel".
+  function trackAt(x, y) {
+    for (const [track, row] of Object.entries(rows)) {
+      const r = row.getBoundingClientRect();
+      if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return track;
+    }
+    return null;
+  }
+  function mediaDrag(phase, id, x, y) {
+    const track = phase === "cancel" ? null : trackAt(x, y);
+    if (!track) {
       insert.hidden = true;
-      const t = timeAt(e.clientX);
-      onDropMedia?.(e.dataTransfer.getData(MEDIA_TYPE), track, t, insertIndex(getProject(), t).idx);
-    });
+      return false;
+    }
+    const t = timeAt(x);
+    if (phase === "move") {
+      if (track === "v1") showInsert(rows.v1, insertIndex(getProject(), t).x);
+      else showInsert(rows[track], t);
+      return true;
+    }
+    insert.hidden = true;
+    onDropMedia?.(id, track, t, insertIndex(getProject(), t).idx);
+    return true;
   }
 
   new ResizeObserver(() => render()).observe(scroll);
@@ -495,6 +500,7 @@ export function createTimeline(root, { getProject, getTime, onSeek, onSelect, on
   return {
     render,
     updatePlayhead,
+    mediaDrag,
     setZoom,
     get zoom() {
       return zoom;

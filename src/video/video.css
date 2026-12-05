@@ -120,6 +120,8 @@
   border-radius: 7px;
   overflow: hidden;
   cursor: pointer;
+  user-select: none;
+  touch-action: none;
   background: #1a1d24;
   box-shadow: inset 0 0 0 1px var(--border);
   opacity: .82;
@@ -129,6 +131,22 @@
 .vg-item.active, .vg-item:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
 .vg-thumb { position: absolute; inset: 0; display: grid; place-items: center; }
 .vg-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Kafelek przeciągany na oś czasu (zdarzenia wskaźnika – patrz gallery.js). */
+.vg-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  width: 88px;
+  height: 50px;
+  border-radius: 8px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .85;
+  background: linear-gradient(160deg, #2a2019, #18161a);
+  box-shadow: 0 10px 24px -8px #000, 0 0 0 2px var(--accent);
+}
+body.vg-dragging, body.vg-dragging * { cursor: copy !important; user-select: none; }
 .vg-note { width: 26px; height: 26px; color: var(--c-audio); stroke-width: 1.5; }
 .vg-item.audio { background: linear-gradient(160deg, #2a2019, #18161a); }
 .vg-time, .vg-name {

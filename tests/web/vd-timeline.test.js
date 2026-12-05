@@ -41,6 +41,15 @@ async function drag(a, el, x0, y0, dx, dy = 0, shift = false) {
   await frame(a);
 }
 
+/** Przeciąga kafelek galerii wskaźnikiem (jak mysz) i puszcza w (x, y). */
+async function dragTile(a, tile, x, y) {
+  const t = rect(tile), x0 = t.left + 10, y0 = t.top + 10;
+  ptr(a, tile, "pointerdown", x0, y0);
+  for (let k = 1; k <= 4; k++) ptr(a, a.doc, "pointermove", x0 + ((x - x0) * k) / 4, y0 + ((y - y0) * k) / 4);
+  ptr(a, a.doc, "pointerup", x, y);
+  await frame(a);
+}
+
 const key = (a, k, o = {}) => a.doc.dispatchEvent(new a.win.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...o }));
 
 test("klipy w kolejności i szerokości", async () => {
@@ -120,31 +129,44 @@ test("upuszczenie audio z galerii na A2", async () => {
   a.video.dropMedia(m.id, "a2", 1.5);
   eq(a.video.V.p.a2.length, 1);
   eq(a.video.V.p.a2[0].start, 1.5);
-  // Przez DOM: przeciągnięcie kafelka na wiersz A2 w x = 75 px → 1.5 s.
-  const row = a.doc.querySelector(".tl-row.a2");
-  const rr = rect(row);
-  const dt = new a.win.DataTransfer();
-  dt.setData("application/x-cutcut-media", m.id);
-  const ev = (type) => new a.win.DragEvent(type, { bubbles: true, cancelable: true, clientX: rr.left + 75, clientY: rr.top + 10, dataTransfer: dt });
-  row.dispatchEvent(ev("dragover"));
-  row.dispatchEvent(ev("drop"));
+  // Przez DOM: kafelek galerii przeciągnięty wskaźnikiem na wiersz A2 w x = 75 px → 1.5 s.
+  // (W Tauri na Windows zdarzenia HTML5 drag & drop nie docierają do strony.)
+  const tile = a.doc.querySelector(`.vg-item[data-id="${m.id}"]`);
+  ok(!tile.draggable, "kafelek z natywnym przeciąganiem HTML5");
+  const rr = rect(a.doc.querySelector(".tl-row.a2"));
+  await dragTile(a, tile, rr.left + 75, rr.top + 10);
   eq(a.video.V.p.a2.length, 2);
   near(a.video.V.p.a2[1].start, 1.5, 0.03);
+  ok(!a.doc.querySelector(".vg-ghost"), "miniatura przeciągania została");
   a.frame.remove();
 });
 
 test("upuszczenie filmu między klipy V1", async () => {
   const a = await app();
   const m = a.video.V.p.media[1];
-  const row = a.doc.querySelector(".tl-row.v1");
-  const rr = rect(row);
-  const dt = new a.win.DataTransfer();
-  dt.setData("application/x-cutcut-media", m.id);
-  const ev = (type) => new a.win.DragEvent(type, { bubbles: true, cancelable: true, clientX: rr.left + 20, clientY: rr.top + 10, dataTransfer: dt });
-  row.dispatchEvent(ev("dragover"));
-  row.dispatchEvent(ev("drop"));
+  const rr = rect(a.doc.querySelector(".tl-row.v1"));
+  await dragTile(a, a.doc.querySelector(`.vg-item[data-id="${m.id}"]`), rr.left + 20, rr.top + 10);
   eq(a.video.V.p.v1.length, 3);
   eq(a.video.V.p.v1[0].media, m.id, "wstawiony na początek");
+  a.frame.remove();
+});
+
+test("przeciągnięcie kafelka poza oś i Esc nic nie dodają", async () => {
+  const a = await app();
+  const m = a.video.V.p.media[1];
+  const tile = a.doc.querySelector(`.vg-item[data-id="${m.id}"]`);
+  const pr = rect(a.doc.querySelector("#vd-preview"));
+  await dragTile(a, tile, pr.left + 50, pr.top + 50);
+  eq(a.video.V.p.v1.length, 2);
+  const rr = rect(a.doc.querySelector(".tl-row.v1"));
+  const t = rect(tile);
+  ptr(a, tile, "pointerdown", t.left + 10, t.top + 10);
+  ptr(a, a.doc, "pointermove", rr.left + 20, rr.top + 10);
+  ok(!a.doc.querySelector(".tl-insert").hidden, "brak znacznika miejsca wstawienia");
+  key(a, "Escape");
+  ptr(a, a.doc, "pointerup", rr.left + 20, rr.top + 10);
+  eq(a.video.V.p.v1.length, 2, "Esc nie przerwał przeciągania");
+  ok(a.doc.querySelector(".tl-insert").hidden, "znacznik został");
   a.frame.remove();
 });
 
