@@ -1,6 +1,6 @@
 [package]
 name = "cut-cut"
-version = "0.1.0"
+version = "1.0.0"
 description = "Cut Cut – szybka i prosta edycja wideo, zdjęć i dźwięku"
 license = "MIT"
 repository = "https://github.com/PaciulokDev/Cut-Cut"

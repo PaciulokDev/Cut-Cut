@@ -1,296 +1,299 @@
 # Cut Cut
 
-Szybki i prosty edytor wideo, zdjęć i dźwięku dla Windows – trzy narzędzia w jednym lekkim
-programie. Rdzeń w Rust (Tauri 2), interfejs w HTML/CSS/JS renderowany przez systemowy WebView2.
+**English** · [Polski](README.pl.md)
 
-*A fast, simple video, photo and audio editor for Windows, built with Rust (Tauri 2) and a
-vanilla web UI. The interface is available in Polish and English (switch PL / EN in the top bar).*
+A fast, simple video, photo and audio editor for Windows – three tools in one lightweight
+app. Rust core (Tauri 2), HTML/CSS/JS interface rendered by the system WebView2.
 
-## Co potrafi
+**Download:** Windows installer on the [Releases](https://github.com/PaciulokDev/Cut-Cut/releases/latest) page.
 
-- **Wideo** – montaż na osi czasu (obraz, tekst i obiekty, dwie ścieżki dźwięku), cięcie,
-  tempo, przejścia, korekcja kolorów, eksport przez FFmpeg z presetami YouTube / TikTok /
-  Instagram i kodowaniem na karcie graficznej. [Więcej](#wideo)
-- **Zdjęcia** – kadrowanie, obrót, korekty i filtry w WebGL2, korektor punktowy, rysowanie
-  i tekst, usuwanie tła modelami AI liczonymi lokalnie (ONNX Runtime + DirectML), dziesiątki
-  formatów łącznie z HEIC i RAW. [Więcej](#usuwanie-tła)
-- **Dźwięk** – cięcie, przejścia, normalizacja do LUFS, korektor, usuwanie szumu, nagrywanie
-  z mikrofonu, eksport do WAV / FLAC / MP3 / AAC / OGG / Opus. [Więcej](#dźwięk)
+## Features
 
-- **Dwa języki** – interfejs po polsku albo po angielsku, przełącznik **PL / EN** na górnym
-  pasku. Przy pierwszym uruchomieniu język dobiera się do systemu. [Więcej](#języki)
-- **O programie** – przycisk ⓘ z informacją o autorach i przycisk ♥ „Wesprzyj” prowadzący
-  do dobrowolnej wpłaty na [coffee.to/czako](https://coffee.to/czako).
+- **Video** – timeline editing (picture, text and objects, two audio tracks), splitting,
+  speed, transitions, colour correction, export through FFmpeg with YouTube / TikTok /
+  Instagram presets and GPU encoding. [More](#video)
+- **Photos** – crop, rotate, adjustments and filters in WebGL2, spot healing, drawing and
+  text, background removal with AI models running locally (ONNX Runtime + DirectML), dozens
+  of formats including HEIC and RAW. [More](#background-removal)
+- **Audio** – cutting, fades, LUFS normalization, equalizer, noise removal, microphone
+  recording, export to WAV / FLAC / MP3 / AAC / OGG / Opus. [More](#audio)
+- **Two languages** – English or Polish interface, **PL / EN** switch in the top bar.
+  On first start the language follows the system. [More](#languages)
+- **About** – the ⓘ button shows the authors, and the ♥ “Support” button leads to a
+  voluntary tip at [coffee.to/czako](https://coffee.to/czako).
 
-Wszystko działa na Twoim komputerze – żadnych kont, chmury ani wysyłania plików.
+Everything runs on your computer – no accounts, no cloud, no uploads.
 
-## Szybki start
+## Quick start
 
 ```powershell
 git clone https://github.com/PaciulokDev/Cut-Cut.git
 cd Cut-Cut
-.\scripts\get-ffmpeg.ps1   # FFmpeg dla Wideo i Dźwięku
+.\scripts\get-ffmpeg.ps1   # FFmpeg for Video and Audio
 cd src-tauri
 cargo run
 ```
 
-Wymagania i szczegóły – zob. [Wymagania](#wymagania-windows) i [Uruchamianie](#uruchamianie).
+Requirements and details – see [Requirements](#requirements-windows) and [Running](#running).
 
-## Struktura
+## Project layout
 
 ```
-src/                 interfejs – bez bundlera
-  app.js             powłoka: zakładki obszarów, powiadomienia (window.CutCut), język, „O programie”
-  i18n.js            tłumaczenia: tr("polski tekst") / tr`… ${x} …`, wybór języka
-  lang/en.js         słownik angielski (klucz = tekst polski z kodu)
-  photo/             obszar „Zdjęcia”
-    photo.js         kontroler: stan, historia, narzędzia, panele, eksport
-    renderer.js      WebGL2 – geometria + korekty + filtry w jednym shaderze
-    geometry.js      macierze, obrót/odbicie, kadr
-    filters.js       filtry jako macierze koloru
-    heal.js          korektor punktowy (dobór łatki + wtapianie Poissona)
-    ink.js           rysunki i tekst: rysowanie, trafienia, nakładanie przy eksporcie
-    io.js            wywołania Rust, formaty, okna plików
-  video/             obszar „Wideo”
-    video.js         kontroler: stan projektu, historia, autozapis, galeria, skróty, menu
-    model.js         projekt jako czyste funkcje: ścieżki V1/T1/A1/A2, cięcie, tempo, przejścia
-    player.js        podgląd: dwa ukryte <video> + Web Audio, przewijanie z dokładnością do klatki
-    gl.js            kompozytor WebGL2: dopasowanie kadru, LUT 3D kolorów, przejścia jak xfade
-    color.js         korekcja kolorów jako funkcja → LUT dla podglądu i plik .cube dla FFmpeg
-    timeline.js      oś czasu: przycinanie, przesuwanie, przyciąganie, miniatury, fala dźwięku
-    inspector.js     panel właściwości: projekt, klip, kolor, przejście, element dźwięku
-    overlays.js      tekst i obiekty na T1: rysowanie, uchwyty, PNG do eksportu
-    export.js        presety, opis zadania FFmpeg (film, klatka, dźwięk), okno eksportu
-    gallery.js       dolny pasek plików
-    io.js            wywołania Rust (FFmpeg, okna plików)
-  audio/             obszar „Dźwięk”
-    audio.js         kontroler: biblioteka, historia, panel efektów, nagrywanie, eksport, API dla Wideo
-    timeline.js      oś czasu jako lista segmentów nad niezmiennymi źródłami (cięcie, wstawianie)
-    engine.js        Web Audio: odtwarzanie, przejścia, korektor, render eksportu (OfflineAudioContext)
-    wave.js          fala, linijka, zoom, zaznaczenie, uchwyty przejść
-    loudness.js      szczyt i LUFS (BS.1770) do normalizacji
-    history.js       cofanie/ponawianie (migawki stanu)
-    recorder.js      mikrofon: surowe PCM przez AudioWorklet (recorder-worklet.js), pauza
-    io.js            wywołania Rust, formaty eksportu, okna plików
+src/                 interface – no bundler
+  app.js             shell: workspace tabs, notifications (window.CutCut), language, About
+  i18n.js            translations: tr("Polish text") / tr`… ${x} …`, language choice
+  lang/en.js         English dictionary (key = Polish text from the code)
+  photo/             “Photos” workspace
+    photo.js         controller: state, history, tools, panels, export
+    renderer.js      WebGL2 – geometry + adjustments + filters in a single shader
+    geometry.js      matrices, rotate/flip, crop
+    filters.js       filters as colour matrices
+    heal.js          spot healing (patch search + Poisson blending)
+    ink.js           drawings and text: drawing, hit testing, compositing at export
+    io.js            Rust calls, formats, file dialogs
+  video/             “Video” workspace
+    video.js         controller: project state, history, autosave, gallery, shortcuts, menus
+    model.js         project as pure functions: tracks V1/T1/A1/A2, splitting, speed, transitions
+    player.js        preview: two hidden <video> elements + Web Audio, frame-accurate seeking
+    gl.js            WebGL2 compositor: frame fitting, 3D colour LUT, xfade-style transitions
+    color.js         colour correction as a function → LUT for preview and .cube file for FFmpeg
+    timeline.js      timeline: trimming, moving, snapping, thumbnails, waveforms
+    inspector.js     properties panel: project, clip, colour, transition, audio item
+    overlays.js      text and objects on T1: drawing, handles, PNG for export
+    export.js        presets, FFmpeg job description (video, frame, audio), export dialog
+    gallery.js       bottom file strip
+    io.js            Rust calls (FFmpeg, file dialogs)
+  audio/             “Audio” workspace
+    audio.js         controller: library, history, effects panel, recording, export, API for Video
+    timeline.js      timeline as a list of segments over immutable sources (cut, insert)
+    engine.js        Web Audio: playback, fades, equalizer, export render (OfflineAudioContext)
+    wave.js          waveform, ruler, zoom, selection, fade handles
+    loudness.js      peak and LUFS (BS.1770) for normalization
+    history.js       undo/redo (state snapshots)
+    recorder.js      microphone: raw PCM through an AudioWorklet (recorder-worklet.js), pause
+    io.js            Rust calls, export formats, file dialogs
 src-tauri/src/
-  ffmpeg.rs          uruchamianie FFmpeg: postęp, anulowanie, sprzątanie przy zamknięciu
-  media.rs           opis pliku (ffprobe), miniatury, fala dźwięku, kopia robocza do podglądu
-  render.rs          eksport: oś czasu → graf filtrów FFmpeg (czysta funkcja `plan`)
-  imaging.rs         wczytywanie/zapis obrazów (komendy load_image, save_image)
-  ffmpeg.rs          wspólne uruchamianie FFmpeg (lokalizacja, potoki stdin/stdout, opis pliku)
-  audio.rs           dekodowanie, zapis i odszumianie dźwięku przez FFmpeg
-  wic.rs             dekodowanie kodekami Windows (HEIC, RAW, AVIF, JXR…)
-  segment.rs         usuwanie tła – modele AI przez ONNX Runtime, pobieranie modeli
-  matte.rs           dopracowanie maski: filtr prowadzony + odzyskiwanie koloru krawędzi
-  i18n.rs            język komunikatów błędów (makro tr!, komenda set_language)
-  about.rs           otwieranie strony wsparcia (stały adres) w przeglądarce
+  ffmpeg.rs          running FFmpeg: locating, pipes, progress, cancelling, cleanup on exit
+  media.rs           file info (ffprobe), thumbnails, waveforms, preview proxy
+  render.rs          export: timeline → FFmpeg filter graph (pure function `plan`)
+  imaging.rs         image loading/saving (load_image, save_image commands)
+  audio.rs           audio decoding, saving and noise removal through FFmpeg
+  wic.rs             decoding with Windows codecs (HEIC, RAW, AVIF, JXR…)
+  segment.rs         background removal – AI models through ONNX Runtime, model downloads
+  matte.rs           mask refinement: guided filter + edge colour recovery
+  i18n.rs            language of error messages (tr! macro, set_language command)
+  about.rs           opens the support page (fixed address) in the browser
 src-tauri/redist/
-  DirectML.dll       dołączany do instalatora (obliczenia AI na karcie graficznej)
-  ffmpeg.exe         FFmpeg 9.1 (pobiera scripts/get-ffmpeg.ps1, nie jest w repozytorium)
-  FFMPEG-LICENSE.txt licencja FFmpeg dołączana do instalatora
-tests/web/           testy interfejsu w headless Edge (run.ps1, parity.ps1, shot.ps1)
+  DirectML.dll       shipped with the installer (AI on the GPU)
+  ffmpeg.exe         FFmpeg 9.1 (downloaded by scripts/get-ffmpeg.ps1, not in the repository)
+  FFMPEG-LICENSE.txt FFmpeg licence shipped with the installer
+tests/web/           interface tests in headless Edge (run.ps1, parity.ps1, shot.ps1)
 ```
 
-## Wideo
+## Video
 
-Montaż wielu klipów na osi czasu: **V1** – obraz (klipy jeden za drugim), **T1** – tekst i
-obiekty w wybranym czasie, **A1** – dźwięk odłączony od klipów, **A2** – muzyka i inne nagrania.
+Multi-clip editing on a timeline: **V1** – picture (clips one after another), **T1** – text and
+objects at chosen times, **A1** – audio detached from clips, **A2** – music and other recordings.
 
-- **Cięcie i przycinanie:** S tnie pod głowicą, krawędzie klipów przeciąga się myszą
-  (przyciąganie do głowicy i sąsiadów, Shift wyłącza), klipy przestawia się przeciągnięciem.
-- **Tempo** 0,25–4× (dźwięk bez zmiany wysokości), **głośność** 0–200 %, narastanie i wyciszanie.
-- **Dźwięk:** „Odłącz dźwięk” przenosi go na A1 (można go przesunąć i edytować osobno);
-  „Eksportuj dźwięk” zapisuje WAV/MP3 na pulpit, „Wyślij do Dźwięku” otwiera go w obszarze
-  Dźwięk, a „Wróć do filmu” podmienia dźwięk na osi.
-- **Przejścia:** przenikanie, przez czerń / biel, wycieranie, przesunięcie, koło (0,2–2 s);
-  początek i koniec filmu z czerni / do czerni lub bieli.
-- **Kolory:** jasność, kontrast, gamma, nasycenie, temperatura, odcień i filtry ze Zdjęć;
-  „\\” (przytrzymany) pokazuje oryginał, „Skopiuj kolory na wszystkie klipy”.
-- **Tekst i obiekty:** strzałka, linia, prostokąt, elipsa, tekst, pisak – z czasem pojawienia,
-  długością i płynnym pojawianiem się; edycja jak w Zdjęciach (uchwyty, obrót, panel Element).
-- **Proporcje projektu „jak materiał”:** rozmiar i FPS projektu biorą się z pierwszego klipu
-  na V1 (także po zmianie kolejności), dopóki w panelu Projekt nie wybierze się formatu
-  (16:9, 9:16, 1:1, 4:5), rozdzielczości albo FPS. Pusta oś wraca do trybu „jak materiał”.
-- **Eksport (Ctrl+E):** domyślnie „Jak materiał” (rozmiar i FPS projektu, H.264, jakość
-  zamiast stałego bitrate); zapamiętany preset o innych proporcjach niż projekt nie jest
-  podsuwany. Presety YouTube 1080p / 4K, TikTok / Reels / Shorts (9:16),
-  Instagram 4:5 i 1:1 albo „Własne”: MP4, MOV, MKV, WebM, GIF; H.264, H.265, AV1, VP9,
-  ProRes; kodowanie na karcie graficznej (NVENC, Quick Sync, AMF – gdy działa na tym
-  komputerze); rozdzielczość, FPS, jakość lub bitrate, dźwięk AAC / MP3 / Opus / PCM / FLAC.
-  Postęp z szacowanym czasem, „Anuluj” usuwa niedokończony plik.
-- **Klatka:** bieżąca klatka jako PNG/JPG na pulpit, „Zapisz jako…” albo do obszaru Zdjęcia.
-- Projekt zapisuje się sam (localStorage) i wraca po ponownym uruchomieniu; brakujące pliki
-  są oznaczone. Pliki, których WebView2 nie odtworzy (np. HEVC bez rozszerzenia, MKV, AVI),
-  dostają kopię roboczą H.264 720p tylko do podglądu – eksport zawsze czyta oryginał.
+- **Split and trim:** S splits at the playhead, clip edges are dragged with the mouse
+  (snapping to the playhead and neighbours, Shift disables it), clips are reordered by dragging.
+- **Speed** 0.25–4× (audio keeps its pitch), **volume** 0–200 %, fade in and out.
+- **Audio:** “Detach audio” moves it to A1 (it can be moved and edited separately);
+  “Export audio” saves WAV/MP3 to the desktop, “Send to Audio” opens it in the Audio
+  workspace, and “Back to video” replaces the audio on the timeline.
+- **Transitions:** crossfade, through black / white, wipe, slide, circle (0.2–2 s);
+  the start and end of the video can fade from / to black or white.
+- **Colours:** brightness, contrast, gamma, saturation, temperature, tint and the filters from
+  Photos; holding “\\” shows the original, “Copy colours to all clips”.
+- **Text and objects:** arrow, line, rectangle, ellipse, text, pen – with start time,
+  duration and smooth fade in/out; editing works as in Photos (handles, rotation, Item panel).
+- **“Same as source” project format:** project size and FPS come from the first clip on V1
+  (also after reordering) until a format (16:9, 9:16, 1:1, 4:5), resolution or FPS is chosen
+  in the Project panel. An empty timeline goes back to “same as source”.
+- **Export (Ctrl+E):** “Same as source” by default (project size and FPS, H.264, quality
+  instead of a fixed bitrate); a remembered preset with a different aspect ratio than the
+  project is not suggested. Presets YouTube 1080p / 4K, TikTok / Reels / Shorts (9:16),
+  Instagram 4:5 and 1:1, or “Custom”: MP4, MOV, MKV, WebM, GIF; H.264, H.265, AV1, VP9,
+  ProRes; GPU encoding (NVENC, Quick Sync, AMF – when it works on the computer);
+  resolution, FPS, quality or bitrate, audio AAC / MP3 / Opus / PCM / FLAC.
+  Progress with a time estimate; “Cancel” deletes the unfinished file.
+- **Frame:** the current frame as PNG/JPG to the desktop, “Save as…” or into the Photos workspace.
+- The project saves itself (localStorage) and comes back after a restart; missing files
+  are marked. Files WebView2 can't play (e.g. HEVC without the extension, MKV, AVI)
+  get an H.264 720p working copy for preview only – export always reads the original.
 
-Skróty: Spacja – odtwarzanie, ←/→ – klatka, Shift+←/→ – sekunda, Home/End, S – cięcie,
-Delete – usuń, +/− – powiększenie osi, V – zaznaczanie, T – tekst, Esc – koniec rysowania,
-Ctrl+Z / Ctrl+Y, Ctrl+O – dodaj pliki, Ctrl+E – eksport.
+Shortcuts: Space – play, ←/→ – frame, Shift+←/→ – second, Home/End, S – split,
+Delete – delete, +/− – timeline zoom, V – select, T – text, Esc – stop drawing,
+Ctrl+Z / Ctrl+Y, Ctrl+O – add files, Ctrl+E – export.
 
-**Podgląd a eksport:** podgląd składa obraz w WebGL (te same wzory przejść co `xfade`
-w FFmpeg, kolory przez tę samą tabelę LUT co `lut3d`), eksport buduje graf filtrów FFmpeg
-z tego samego opisu osi. `tests/web/parity.ps1` porównuje klatki z obu dróg.
+**Preview vs export:** the preview composites in WebGL (the same transition formulas as
+FFmpeg's `xfade`, colours through the same LUT as `lut3d`), and export builds an FFmpeg filter
+graph from the same timeline description. `tests/web/parity.ps1` compares frames from both paths.
 
-### FFmpeg i licencja
+### FFmpeg and its licence
 
-Obszary Wideo i Dźwięk używają FFmpeg 9.1 (kompilacja „essentials” Gyan Doshi, GPLv3) uruchamianego jako
-osobny program – `ffmpeg.exe` leży obok `cut-cut.exe`. Pobranie przed pierwszą kompilacją:
+The Video and Audio workspaces use FFmpeg 9.1 (Gyan Doshi's “essentials” build, GPLv3), run as
+a separate program – `ffmpeg.exe` sits next to `cut-cut.exe`. Download it before the first build:
 
 ```powershell
-.\scripts\get-ffmpeg.ps1    # src-tauri\redist\ffmpeg.exe + FFMPEG-LICENSE.txt (suma SHA-256 sprawdzana)
+.\scripts\get-ffmpeg.ps1    # src-tauri\redist\ffmpeg.exe + FFMPEG-LICENSE.txt (SHA-256 checked)
 ```
 
-Instalator dołącza `ffmpeg.exe` i tekst licencji GPLv3 (`FFMPEG-LICENSE.txt`). Rozpowszechniając
-instalator, trzeba też udostępnić źródła tej kompilacji FFmpeg – są na
-[ffmpeg.org](https://ffmpeg.org/download.html) i w wydaniu
-[GyanD/codexffmpeg 9.1](https://github.com/GyanD/codexffmpeg/releases/tag/9.1).
-Bez `ffmpeg.exe` Wideo i Dźwięk pokazują komunikat, a Zdjęcia działają normalnie.
-`CUTCUT_FFMPEG` wskazuje inny plik `ffmpeg.exe` (testy, wersja deweloperska).
+The installer includes `ffmpeg.exe` and the GPLv3 licence text (`FFMPEG-LICENSE.txt`). When
+distributing the installer, the sources of this FFmpeg build must be available too – they are on
+[ffmpeg.org](https://ffmpeg.org/download.html) and in the
+[GyanD/codexffmpeg 9.1](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) release.
+Without `ffmpeg.exe`, Video and Audio show a message and Photos work normally.
+`CUTCUT_FFMPEG` points to a different `ffmpeg.exe` (tests, development builds).
 
-## Formaty zdjęć
+## Photo formats
 
-- **Otwieranie:** JPG, PNG, WebP, AVIF, GIF, BMP, ICO, SVG (WebView2); TIFF, TGA, DDS,
-  EXR, HDR, QOI, PNM (Rust `image`); HEIC/HEIF, RAW z aparatów, JXR, JXL – przez kodeki
-  Windows (rozszerzenia ze Sklepu Microsoft: HEIF/HEVC, Raw Image, AV1).
-- **Zapis:** JPEG, WebP (koder WebView2), PNG, TIFF, BMP, GIF, ICO, TGA, QOI, PPM (Rust).
+- **Open:** JPG, PNG, WebP, AVIF, GIF, BMP, ICO, SVG (WebView2); TIFF, TGA, DDS,
+  EXR, HDR, QOI, PNM (Rust `image`); HEIC/HEIF, camera RAW, JXR, JXL – through Windows
+  codecs (Microsoft Store extensions: HEIF/HEVC, Raw Image, AV1).
+- **Save:** JPEG, WebP (WebView2 encoder), PNG, TIFF, BMP, GIF, ICO, TGA, QOI, PPM (Rust).
 
-## Usuwanie tła
+## Background removal
 
-Trzy tryby, każdy z innym modelem (pobieranym przy pierwszym użyciu do
-`%LOCALAPPDATA%\app.cutcut.editor\models\`, z kontrolą sumy SHA-256):
+Three modes, each with a different model (downloaded on first use to
+`%LOCALAPPDATA%\app.cutcut.editor\models\`, with a SHA-256 check):
 
-| Tryb | Model | Rozmiar | Licencja | Do czego |
+| Mode | Model | Size | Licence | Best for |
 |---|---|---|---|---|
-| Ludzie | MODNet | 25 MB | Apache-2.0 | portrety, włosy |
-| Obiekty | ISNet (DIS) | 170 MB | Apache-2.0 | produkty, logo, grafiki |
-| Dokładny | BiRefNet lite | 214 MB | MIT | złożone sceny (wolniejszy, ok. 5 GB RAM w trakcie) |
+| People | MODNet | 25 MB | Apache-2.0 | portraits, hair |
+| Objects | ISNet (DIS) | 170 MB | Apache-2.0 | products, logos, graphics |
+| Precise | BiRefNet lite | 214 MB | MIT | complex scenes (slower, about 5 GB RAM while running) |
 
-- Maska z sieci jest dopracowywana (`matte.rs`): kolorowy filtr prowadzony dociąga krawędź do
-  zdjęcia w pełnej rozdzielczości, a „blur fusion” odzyskuje czysty kolor obiektu na
-  półprzezroczystej krawędzi – bez jasnej poświaty starego tła.
-- ONNX Runtime jest statycznie wbudowany w `.exe`. Ludzie i Obiekty liczą na karcie graficznej
-  (DirectML, każda karta z DirectX 12; ok. 0,3–0,9 GB VRAM), w razie błędu na procesorze.
-  Dokładny liczy zawsze na procesorze – na DirectML zajmował kilkanaście GB VRAM bez zysku na czasie.
-  `CUTCUT_CPU=1` wymusza procesor.
-- Model jest zwalniany z pamięci: Dokładny zaraz po użyciu, pozostałe po 2 minutach bezczynności.
-- `DirectML.dll` musi leżeć obok `cut-cut.exe` – `cargo build` kopiuje ją sam, a instalator
-  bierze ją z `src-tauri/redist/`.
+- The network's mask is refined (`matte.rs`): a colour guided filter snaps the edge to the
+  full-resolution photo, and “blur fusion” recovers the clean object colour on the
+  semi-transparent edge – without a light halo from the old background.
+- ONNX Runtime is statically linked into the `.exe`. People and Objects run on the GPU
+  (DirectML, any DirectX 12 card; about 0.3–0.9 GB VRAM), falling back to the CPU on errors.
+  Precise always runs on the CPU – on DirectML it took over ten GB of VRAM with no speed gain.
+  `CUTCUT_CPU=1` forces the CPU.
+- Models are unloaded from memory: Precise right after use, the others after 2 idle minutes.
+- `DirectML.dll` must sit next to `cut-cut.exe` – `cargo build` copies it, and the installer
+  takes it from `src-tauri/redist/`.
 
-## Rysowanie i tekst
+## Drawing and text
 
-Narzędzia **Rysowanie (B)** i **Tekst (T)** oraz zakładka „Rysuj”: pisak, zakreślacz, linia,
-strzałka, prostokąt, elipsa, tekst (pogrubienie, tło pod tekstem) i gumka; 8 kolorów + własny.
+The **Draw (B)** and **Text (T)** tools and the “Draw” tab: pen, highlighter, line, arrow,
+rectangle, ellipse, text (bold, text background) and eraser; 8 colours + a custom one.
 
-- Elementy są zapisane we współrzędnych oryginału, więc podążają za kadrem, obrotem i odbiciem.
-  Są częścią parametrów zdjęcia, dlatego Ctrl+Z działa na nich jak na każdej innej zmianie.
-- Linie, strzałki, kształty i tekst to obiekty: klik zaznacza, przeciąganie przesuwa,
-  uchwyty zmieniają rozmiar (Shift – proporcje), okrągły uchwyt nad obiektem obraca
-  (Shift – co 15°, bez Shift przyciąga do 90°; dokładny kąt i ±90° w panelu – prostokąt,
-  elipsa, tekst; linie i strzałki obraca się końcami), panel zmienia kolor i grubość,
-  Delete usuwa. Klik w tekst narzędziem „Tekst” (albo dwuklik) otwiera edycję.
-- Grubość i wielkość odnoszą się do widoku na ekranie (to, co widać, trafia do pliku).
-- Podgląd rysuje je na osobnym płótnie 2D nad WebGL; eksport i miniatury nakładają je
-  na wyrenderowane piksele (`compositeMarks`), więc korekty i filtry ich nie zmieniają.
+- Items are stored in the original's coordinates, so they follow the crop, rotation and flip.
+  They are part of the photo's parameters, so Ctrl+Z works on them like on any other change.
+- Lines, arrows, shapes and text are objects: a click selects, dragging moves,
+  handles resize (Shift – keep proportions), the round handle above the object rotates it
+  (Shift – 15° steps, without Shift it snaps to 90°; exact angle and ±90° in the panel for
+  rectangles, ellipses and text; lines and arrows are rotated by their ends), the panel changes
+  colour and thickness, Delete removes. Clicking text with the Text tool (or double-clicking)
+  edits it.
+- Thickness and size refer to the on-screen view (what you see goes into the file).
+- The preview draws them on a separate 2D canvas above WebGL; export and thumbnails composite
+  them onto the rendered pixels (`compositeMarks`), so adjustments and filters don't change them.
 
-## Dźwięk
+## Audio
 
-Biblioteka nagrań na dole (każde to osobna oś czasu), **Nowy projekt** zaczyna od pustej osi.
-Cięcie i przycinanie zaznaczenia, przejścia (fade in/out – uchwyty na fali), głośniej/ciszej
-(zaznaczenie albo całość), normalizacja (szczyt −1 dBFS albo −16 LUFS), korektor
-basy / średnie / soprany z porównaniem do oryginału (przytrzymaj `\`), usuwanie szumu
-z odsłuchem przed/po. Wszystko słychać od razu – eksport renderuje ten sam graf Web Audio.
+A library of recordings at the bottom (each one is its own timeline); **New project** starts from
+an empty timeline. Cut and trim to selection, fades (fade in/out – handles on the waveform),
+louder/quieter (selection or everything), normalization (peak −1 dBFS or −16 LUFS), a
+bass / mid / treble equalizer with comparison to the original (hold `\`), noise removal
+with before/after preview. You hear everything right away – export renders the same Web Audio graph.
 
-- **Otwieranie:** wszystko, co zdekoduje FFmpeg (WAV, MP3, M4A/AAC, FLAC, OGG, Opus, WMA,
-  AIFF…), także ścieżka dźwiękowa z filmów (MP4, MKV, MOV…).
-- **Eksport (Ctrl+S):** WAV 16/24 bit, FLAC, MP3 128/192/320 kb/s, M4A (AAC) 128/192/256 kb/s,
-  OGG 160/224/320 kb/s, Opus 64/96/128 kb/s (zawsze 48 kHz); kanały bez zmian / mono,
-  częstotliwość bez zmian / 44,1 / 48 kHz.
-- **Usuwanie szumu:** filtr `afftdn` z poziomem szumu zmierzonym przez Cut Cut – z zaznaczenia
-  („naucz z zaznaczenia”) albo z najcichszych fragmentów nagrania. Bez AI.
-- **Nagrywanie (R):** pauza i wznawianie (Spacja), Enter – koniec ujęcia, Esc – odrzuć.
-  Ujęcie wstawia się w miejscu kursora; każde to jeden krok Ctrl+Z. Systemowe „poprawianie”
-  głosu (redukcja echa i szumu, automatyczne wzmocnienie) jest wyłączone. Aplikacja sama zezwala
-  oknu na mikrofon, ale Windows musi pozwalać aplikacjom na mikrofon (Ustawienia → Prywatność).
-- **Dla edytora filmów:** `await CutCut.audio.edit({ path, title })` otwiera ścieżkę dźwiękową
-  w Dźwięku; „Wróć do filmu” zwraca `{ path }` do pliku WAV 24 bit w `%TEMP%\cutcut\`,
-  zamknięcie nagrania bez powrotu zwraca `null`.
+- **Open:** anything FFmpeg decodes (WAV, MP3, M4A/AAC, FLAC, OGG, Opus, WMA,
+  AIFF…), including the soundtrack of videos (MP4, MKV, MOV…).
+- **Export (Ctrl+S):** WAV 16/24 bit, FLAC, MP3 128/192/320 kb/s, M4A (AAC) 128/192/256 kb/s,
+  OGG 160/224/320 kb/s, Opus 64/96/128 kb/s (always 48 kHz); channels unchanged / mono,
+  sample rate unchanged / 44.1 / 48 kHz.
+- **Noise removal:** the `afftdn` filter with a noise level measured by Cut Cut – from the selection
+  (“learn from the selection”) or from the quietest parts of the recording. No AI.
+- **Recording (R):** pause and resume (Space), Enter – finish the take, Esc – discard.
+  A take is inserted at the cursor; each one is a single Ctrl+Z step. The system's voice
+  “enhancements” (echo and noise reduction, automatic gain) are turned off. The app allows the
+  window to use the microphone itself, but Windows must allow apps to use the microphone
+  (Settings → Privacy).
+- **For the video editor:** `await CutCut.audio.edit({ path, title })` opens a soundtrack
+  in Audio; “Back to video” returns `{ path }` of a 24-bit WAV file in `%TEMP%\cutcut\`,
+  and closing the recording without going back returns `null`.
 
-FFmpeg (pobranie, licencja GPL, źródła) – zob. [FFmpeg i licencja](#ffmpeg-i-licencja).
+FFmpeg (download, GPL licence, sources) – see [FFmpeg and its licence](#ffmpeg-and-its-licence).
 
-## Testy
+## Languages
+
+The interface is available in English and Polish. The choice (PL / EN in the top bar) is
+remembered; switching reloads the window – the video project is autosaved, and with
+unexported photos or recordings the app asks first.
+
+Translations work like gettext – the key is the Polish text in the code:
+
+```js
+import { tr } from "../i18n.js";
+tr("Zapisz jako…");                       // → "Save as…"
+tr`Wczytywanie ${i} z ${n}…`;             // key "Wczytywanie {} z {}…"
+```
+
+English texts live in [src/lang/en.js](src/lang/en.js) (no entry = Polish text).
+Static HTML is translated on startup, and Rust error messages use the
+`tr!("…", "…")` macro. The `tests/web/i18n.test.js` test makes sure no Polish text is left
+in the English version.
+
+## Tests
 
 ```powershell
 cd src-tauri
 cargo test
 
-# testy na prawdziwych modelach AI (katalog z pobranymi plikami .onnx)
-$env:CUTCUT_MODELS = "katalog_z_modelami"
+# tests with the real AI models (folder with downloaded .onnx files)
+$env:CUTCUT_MODELS = "folder_with_models"
 cargo test models_separate -- --ignored --nocapture
-# porównanie modeli na własnych zdjęciach – podglądy trafią do katalog\out
-$env:CUTCUT_PHOTOS = "katalog_ze_zdjęciami"
+# compare models on your own photos – previews go to folder\out
+$env:CUTCUT_PHOTOS = "folder_with_photos"
 cargo test compare -- --ignored --nocapture
 
-# testy eksportu wideo i dźwięku na prawdziwym FFmpeg
+# video and audio export tests with real FFmpeg
 $env:CUTCUT_FFMPEG = "$PWD\redist\ffmpeg.exe"
 cargo test -- --ignored --skip models --skip compare --skip memory
 ```
 
-Interfejs (headless Edge, z katalogu repozytorium; wymaga Pythona do serwera testów):
+Interface (headless Edge, from the repository root; needs Python for the test server):
 
 ```powershell
-.\tests\web\vd-fixtures.ps1          # pliki testowe obszaru Wideo (raz, FFmpeg z redist)
-.\tests\web\run.ps1 -Gpu             # wszystkie testy; -Test vd-export,vd-timeline – wybrane
-.\tests\web\parity.ps1               # klatki podglądu WebGL vs eksport FFmpeg (różnice w %TEMP%\cutcut-parity)
-.\tests\web\shot.ps1 -Page "vd-shot.html?files=vd-fixtures/red.mp4&clips=1&demo=1" -Out zrzut.png
-.\tests\web\shot.ps1 -Page "shot.html?scene=audio" -Gpu -WaitMs 20000 -Out dzwiek.png   # sceny: audio, audio-export
+.\tests\web\vd-fixtures.ps1          # Video workspace test files (once, FFmpeg from redist)
+.\tests\web\run.ps1 -Gpu             # all tests; -Test vd-export,vd-timeline – selected ones
+.\tests\web\parity.ps1               # WebGL preview frames vs FFmpeg export (diffs in %TEMP%\cutcut-parity)
+.\tests\web\shot.ps1 -Page "vd-shot.html?files=vd-fixtures/red.mp4&clips=1&demo=1" -Out shot.png
+.\tests\web\shot.ps1 -Page "shot.html?scene=audio" -Gpu -WaitMs 20000 -Out audio.png   # scenes: audio, audio-export
 ```
 
-## Wymagania (Windows)
+## Requirements (Windows)
 
 - Rust (toolchain `x86_64-pc-windows-msvc`)
-- Visual Studio Build Tools z obciążeniem „Programowanie aplikacji klasycznych w C++” (MSVC + Windows SDK)
-- WebView2 (wbudowany w Windows 11)
+- Visual Studio Build Tools with the “Desktop development with C++” workload (MSVC + Windows SDK)
+- WebView2 (built into Windows 11)
 
-## Uruchamianie
+## Running
 
-Z **PowerShell** (nie z Git Bash – tam `link` wskazuje na uniksowe narzędzie zamiast linkera MSVC):
+From **PowerShell** (not Git Bash – there `link` points to the Unix tool instead of the MSVC linker):
 
 ```powershell
 cd src-tauri
-cargo run              # wersja deweloperska
-cargo build --release  # zoptymalizowany plik: src-tauri\target\release\cut-cut.exe
+cargo run              # development build
+cargo build --release  # optimized binary: src-tauri\target\release\cut-cut.exe
+cargo tauri build      # installers (NSIS + MSI) in src-tauri\target\release\bundle
 ```
 
-Podgląd samego interfejsu bez kompilacji: otwórz `src/index.html` w przeglądarce.
+Previewing just the interface without building: serve the `src` folder over HTTP
+(e.g. `python -m http.server` in `src`) and open it in a browser – ES modules don't load from `file://`.
 
-## Języki
+## Authors and support
 
-Interfejs jest dostępny po polsku i po angielsku. Wybór (PL / EN na górnym pasku) jest
-zapamiętywany; zmiana wczytuje okno ponownie – projekt wideo ma autozapis, a przy
-niewyeksportowanych zdjęciach lub nagraniach program najpierw zapyta.
+- **Mateusz Wódkowski** – idea
+- **Claude** – programming, design
 
-Tłumaczenia działają jak gettext – kluczem jest polski tekst z kodu:
+Cut Cut is free. If you find it useful, you can buy the author a coffee: [coffee.to/czako](https://coffee.to/czako) ♥
 
-```js
-import { tr } from "../i18n.js";
-tr("Zapisz jako…");                       // → "Save as…"
-tr`Wczytywanie ${i} z ${n}…`;             // klucz "Wczytywanie {} z {}…"
-```
+## Licence
 
-Angielskie teksty są w [src/lang/en.js](src/lang/en.js) (brak wpisu = tekst polski).
-Statyczny HTML tłumaczy się sam przy starcie, a komunikaty błędów z Rusta korzystają
-z makra `tr!("…", "…")`. Test `tests/web/i18n.test.js` pilnuje, żeby w wersji angielskiej
-nie został żaden polski napis.
-
-## Autorzy i wsparcie
-
-- **Mateusz Wódkowski** – pomysł
-- **Claude** – programowanie, design
-
-Cut Cut jest darmowy. Jeśli Ci się przydaje, możesz postawić kawę: [coffee.to/czako](https://coffee.to/czako) ♥
-
-## Licencja
-
-Kod Cut Cut jest udostępniony na licencji [MIT](LICENSE). FFmpeg (GPLv3) jest osobnym
-programem uruchamianym przez Cut Cut – zob. [FFmpeg i licencja](#ffmpeg-i-licencja).
-Modele AI mają własne licencje (Apache-2.0 / MIT) – zob. [Usuwanie tła](#usuwanie-tła).
+Cut Cut's code is released under the [MIT](LICENSE) licence. FFmpeg (GPLv3) is a separate
+program run by Cut Cut – see [FFmpeg and its licence](#ffmpeg-and-its-licence).
+The AI models have their own licences (Apache-2.0 / MIT) – see [Background removal](#background-removal).
