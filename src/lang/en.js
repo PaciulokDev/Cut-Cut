@@ -171,7 +171,7 @@ export default {
   "Koło": "Circle",
   "Dopasuj": "Fit",
   "Wypełnij": "Fill",
-  "Rozmyte tło": "Blurred background",
+  "Rozmyte tło": "Blur fill", // krótko – mieści się w przycisku obok Fit / Fill
 
   // inspector.js
   "Długość": "Duration",
@@ -227,7 +227,7 @@ export default {
   "Element": "Item",
 
   // export.js
-  "Jak materiał": "Same as source",
+  "Jak materiał": "Source", // krótko – mieści się w przycisku obok 16:9, 9:16…
   "Instagram – post 4:5": "Instagram – 4:5 post",
   "Instagram – kwadrat": "Instagram – square",
   "Własne": "Custom",

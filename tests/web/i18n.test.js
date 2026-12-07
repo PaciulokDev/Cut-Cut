@@ -2,8 +2,34 @@
 import { test, eq, ok } from "./runner.js";
 import { loadApp, waitFor, click, frames } from "./app-frame.js";
 import { tr } from "/src/i18n.js";
+import * as VD from "./vd-mock-tauri.js";
 
 const $ = (win, s) => win.document.querySelector(s);
+
+/**
+ * Napisy w przyciskach, które się nie mieszczą: tekst ucięty (scrollWidth) albo
+ * zawinięty do drugiej linii. Sprawdza tylko widoczne kontrolki.
+ */
+function cramped(doc) {
+  const bad = new Set();
+  const controls = doc.querySelectorAll("button, .chip, .pbtn, .tab, .ph-tab, .tb-btn, .ca-btn");
+  for (const el of controls) {
+    if (!el.offsetParent || el.closest("[hidden]")) continue;
+    const label = el.textContent.trim().replace(/\s+/g, " ");
+    if (!label) continue;
+    if (el.scrollWidth > el.clientWidth + 1) bad.add(`ucięte: ${label}`);
+    // Każdy węzeł tekstowy przycisku musi zmieścić się w jednej linii.
+    const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.nodeValue.trim()) continue;
+      const range = doc.createRange();
+      range.selectNodeContents(n);
+      const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+      if (tops.size > 1) bad.add(`zawinięte: ${n.nodeValue.trim()}`);
+    }
+  }
+  return [...bad];
+}
 const PL = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
 // Nazwisko autora zostaje po polsku w obu językach.
 const ALLOWED = ["Mateusz Wódkowski"];
@@ -51,6 +77,48 @@ test("angielski: żadnych polskich napisów we wszystkich obszarach", async () =
   }
   const left = polishLeftovers(win.document);
   eq(left, [], "polskie teksty");
+});
+
+test("angielski: napisy mieszczą się w przyciskach (Zdjęcia, Dźwięk, start)", async () => {
+  const win = await loadApp({ lang: "en", width: "1280px", height: "800px" });
+  const found = new Set(cramped(win.document));
+  win.CutCut.activate("photo");
+  for (const tab of win.document.querySelectorAll(".ph-tab")) {
+    tab.click();
+    await frames();
+    cramped(win.document).forEach((s) => found.add(s));
+  }
+  win.CutCut.activate("audio");
+  await frames();
+  cramped(win.document).forEach((s) => found.add(s));
+  click(win, "#about-btn");
+  await frames();
+  cramped(win.document).forEach((s) => found.add(s));
+  eq([...found], []);
+});
+
+test("angielski: napisy mieszczą się w przyciskach (Wideo: projekt, klip, kolor, eksport)", async () => {
+  localStorage.removeItem("cutcut.video.project");
+  const h = VD.defaultHandlers();
+  h.media_probe = ({ path }) => VD.mediaInfo(path, { duration: 4, w: 1920, h: 1080 });
+  const a = await VD.loadApp(h, { lang: "en" });
+  const found = new Set();
+  const scan = async () => {
+    await frames();
+    cramped(a.doc).forEach((s) => found.add(s));
+  };
+  a.video.select(null);
+  await scan(); // panel Projekt
+  const added = await a.video.addPaths(["C:/a.mp4", "C:/b.mp4"]);
+  for (const m of added) a.video.activateMedia(m.id);
+  a.video.select(a.video.V.p.v1[0].id);
+  await scan(); // Klip
+  a.doc.querySelector('#vd-inspector .ph-tab[data-tab="color"]')?.click();
+  await scan(); // Kolor
+  a.doc.querySelector("#vd-export").click();
+  await scan(); // okno eksportu
+  a.frame.remove();
+  eq([...found], []);
 });
 
 test("O programie: autorzy i wsparcie", async () => {
