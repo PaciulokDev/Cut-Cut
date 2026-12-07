@@ -8,6 +8,7 @@
 // i zdarzenia dragover/drop nie docierają do strony.
 // onDragMedia(phase, id, x, y): phase = "move" | "drop" | "cancel".
 
+import { tr } from "../i18n.js";
 import { fileName, fmtDur } from "./io.js";
 
 const NOTE = '<svg class="ico vg-note"><use href="#i-audio"/></svg>';
@@ -20,7 +21,7 @@ export function createGallery(root, { onActivate, onDragMedia, onRemove, onAdd }
   function fill(tile, m) {
     tile.className = "vg-item" + (m.kind === "audio" ? " audio" : "") + (m.missing ? " missing" : "") +
       (m.id === selected ? " active" : "");
-    tile.title = m.missing ? `Brak pliku: ${m.path}` : m.path;
+    tile.title = m.missing ? tr`Brak pliku: ${m.path}` : m.path;
     const thumb = tile.querySelector(".vg-thumb");
     if (m.kind === "audio") {
       if (!thumb.querySelector(".vg-note")) thumb.innerHTML = NOTE;
@@ -46,8 +47,8 @@ export function createGallery(root, { onActivate, onDragMedia, onRemove, onAdd }
     tile.dataset.id = m.id;
     tile.innerHTML =
       '<div class="vg-thumb"></div><span class="vg-time"></span><span class="vg-name"></span>' +
-      '<div class="vg-progress" hidden><i></i></div><span class="vg-miss">Brak pliku</span>' +
-      '<button class="strip-close" title="Usuń z projektu (Delete)"><svg class="ico"><use href="#i-close"/></svg></button>';
+      `<div class="vg-progress" hidden><i></i></div><span class="vg-miss">${tr("Brak pliku")}</span>` +
+      `<button class="strip-close" title="${tr("Usuń z projektu (Delete)")}"><svg class="ico"><use href="#i-close"/></svg></button>`;
     tile.querySelector(".strip-close").addEventListener("click", (e) => {
       e.stopPropagation();
       onRemove?.(m.id);

@@ -3,6 +3,7 @@
 // Pozostałe moduły (podgląd, oś czasu, panel właściwości, eksport) korzystają ze stanu V
 // i rejestrują się przez onChange(fn) – wywoływane po każdej zmianie projektu.
 
+import { tr } from "../i18n.js";
 import * as M from "./model.js";
 import * as IO from "./io.js";
 import { createGallery } from "./gallery.js";
@@ -149,12 +150,12 @@ export async function addPaths(paths) {
     pending.add(keyOf(path));
     fresh.push(path);
   }
-  if (unsupported && !fresh.length) toast("Tego formatu nie da się otworzyć w obszarze Wideo.", "error");
+  if (unsupported && !fresh.length) toast(tr("Tego formatu nie da się otworzyć w obszarze Wideo."), "error");
   if (!fresh.length) return [];
 
   const infos = await Promise.all(fresh.map((path) =>
     IO.probe(path).then((info) => ({ ...info, path }), (e) => {
-      toast(`Nie można otworzyć ${IO.fileName(path)}: ${IO.errText(e)}`, "error");
+      toast(tr`Nie można otworzyć ${IO.fileName(path)}: ${IO.errText(e)}`, "error");
       return null;
     })));
   fresh.forEach((p) => pending.delete(keyOf(p)));
@@ -197,7 +198,7 @@ function prepare(m) {
   }, (e) => {
     L.progress = null;
     refreshTile(id);
-    toast(`Podgląd ${IO.fileName(path)} niedostępny: ${IO.errText(e)}`, "error");
+    toast(tr`Podgląd ${IO.fileName(path)} niedostępny: ${IO.errText(e)}`, "error");
   });
 }
 
@@ -208,7 +209,7 @@ export async function removeMedia(id) {
   const m = M.mediaOf(V.p, id);
   if (!m) return;
   if (usedBy(V.p, id).length &&
-      !(await IO.ask(`Plik „${IO.fileName(m.path)}” jest użyty na osi czasu. Usunąć go razem z klipami?`, "Usuń z projektu", "Usuń"))) {
+      !(await IO.ask(tr`Plik „${IO.fileName(m.path)}” jest użyty na osi czasu. Usunąć go razem z klipami?`, tr("Usuń z projektu"), tr("Usuń")))) {
     return;
   }
   edit((p) => {
@@ -221,7 +222,7 @@ export async function removeMedia(id) {
 export function activateMedia(id) {
   const m = M.mediaOf(V.p, id);
   if (!m) return;
-  if (m.missing) return toast(`Brak pliku: ${m.path}`, "error");
+  if (m.missing) return toast(tr`Brak pliku: ${m.path}`, "error");
   const item = edit((p) => {
     if (m.kind === "video") return M.insertClip(p, id);
     const end = p.a2.reduce((t, a) => Math.max(t, a.start + (a.out - a.in) / a.speed), 0);
@@ -269,7 +270,7 @@ function onAction(name, id) {
   } else if (name === "copyColorAll") {
     const src = M.findItem(V.p, id)?.item;
     if (src) edit((p) => p.v1.forEach((c) => (c.color = { ...src.color })));
-    toast("Kolory skopiowane na wszystkie klipy.");
+    toast(tr("Kolory skopiowane na wszystkie klipy."));
   } else if (name === "compare") {
     player.bypassColor = id;
   } else if (name === "remove") {
@@ -314,7 +315,7 @@ function drawOverlays(t, state = {}) {
     g.font = `600 ${Math.max(12, inkCanvas.height / 22)}px "Segoe UI", sans-serif`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("Brak pliku źródłowego", inkCanvas.width / 2, inkCanvas.height / 2);
+    g.fillText(tr("Brak pliku źródłowego"), inkCanvas.width / 2, inkCanvas.height / 2);
   }
 }
 
@@ -361,7 +362,7 @@ export function splitAtPlayhead() {
   }
   const before = M.serialize(V.p);
   const r = M.splitAt(V.p, t, id);
-  if (!r) return toast("Tu nie da się ciąć – głowica musi być wewnątrz klipu.");
+  if (!r) return toast(tr("Tu nie da się ciąć – głowica musi być wewnątrz klipu."));
   V.sel = r[1].id;
   commit(before);
 }
@@ -379,7 +380,7 @@ export function removeSelected() {
 export function dropMedia(mediaId, track, t, index) {
   const m = M.mediaOf(V.p, mediaId);
   if (!m) return;
-  if (m.missing) return toast(`Brak pliku: ${m.path}`, "error");
+  if (m.missing) return toast(tr`Brak pliku: ${m.path}`, "error");
   const audioTrack = track === "a1" ? "a1" : "a2";
   const toAudio = m.kind === "audio" || ((track === "a1" || track === "a2") && m.hasAudio);
   const item = edit((p) => (toAudio ? M.addAudio(p, audioTrack, mediaId, t) : M.insertClip(p, mediaId, index ?? p.v1.length)));
@@ -478,7 +479,7 @@ function setupPlayback() {
       const dlg = $("#vd-export-dlg");
       if (dlg.open) {
         if (exporter?.busy) {
-          toast("Trwa eksport filmu – poczekaj albo anuluj.");
+          toast(tr("Trwa eksport filmu – poczekaj albo anuluj."));
           app()?.activate("video");
         } else dlg.close();
       }
@@ -489,13 +490,13 @@ function setupPlayback() {
 /** Narzędzia rysowania nad podglądem: zaznaczanie + rodzaje obiektów. */
 function buildTools() {
   const box = $("#vd-tools");
-  const items = [{ id: null, label: "Zaznaczanie (V)", icon: "i-pointer" },
+  const items = [{ id: null, label: tr("Zaznaczanie (V)"), icon: "i-pointer" },
     ...TOOLS.map((id) => ({ id, label: `${kindDef(id).label}${id === "text" ? " (T)" : ""}`, icon: kindDef(id).icon }))];
   for (const it of items) {
     const b = document.createElement("button");
     b.className = "tb-icon";
     b.dataset.tool = it.id ?? "";
-    b.title = `${it.label} – nowy obiekt pojawia się w bieżącej chwili na 3 s`;
+    b.title = tr`${it.label} – nowy obiekt pojawia się w bieżącej chwili na 3 s`;
     if (!it.id) b.title = it.label;
     b.innerHTML = `<svg class="ico"><use href="#${it.icon}"/></svg>`;
     b.addEventListener("click", () => setTool(it.id));
@@ -525,14 +526,14 @@ function updateEmpty() {
   $("#vd-add-big").hidden = !!V.ffmpegError;
   $("#vd-empty-formats").hidden = !!V.ffmpegError;
   if (V.ffmpegError) {
-    title.textContent = "Obszar Wideo potrzebuje programu FFmpeg";
+    title.textContent = tr("Obszar Wideo potrzebuje programu FFmpeg");
     sub.textContent = V.ffmpegError;
   } else if (V.p.media.length) {
-    title.textContent = "Dodaj klip na oś czasu";
-    sub.textContent = "Kliknij dwukrotnie plik w galerii albo przeciągnij go na oś czasu";
+    title.textContent = tr("Dodaj klip na oś czasu");
+    sub.textContent = tr("Kliknij dwukrotnie plik w galerii albo przeciągnij go na oś czasu");
   } else {
-    title.textContent = "Dodaj filmy, aby zacząć";
-    sub.textContent = "lub przeciągnij pliki w to miejsce – można kilka naraz";
+    title.textContent = tr("Dodaj filmy, aby zacząć");
+    sub.textContent = tr("lub przeciągnij pliki w to miejsce – można kilka naraz");
   }
 }
 
@@ -612,7 +613,7 @@ export async function exportFrame(where) {
   player?.pause();
   const t = player ? player.time : 0;
   try {
-    return await busy("Zapisywanie klatki…", () => saveFrame(V.p, t, where));
+    return await busy(tr("Zapisywanie klatki…"), () => saveFrame(V.p, t, where));
   } catch (e) {
     toast(IO.errText(e), "error");
     return null;
@@ -626,15 +627,15 @@ function exportAudioMenu(id) {
   const run = (where, format) => async () => {
     if (!ffmpegOk()) return;
     try {
-      await saveAudio(V.p, audioScope(id), where, format, (fn) => busy("Zapisywanie dźwięku…", fn));
+      await saveAudio(V.p, audioScope(id), where, format, (fn) => busy(tr("Zapisywanie dźwięku…"), fn));
     } catch (e) {
       toast(IO.errText(e), "error");
     }
   };
   popMenu(anchor, [
-    { act: "desktop-wav", icon: "i-desktop", label: "Na pulpit – WAV", run: run("desktop", "wav") },
-    { act: "desktop-mp3", icon: "i-desktop", label: "Na pulpit – MP3", run: run("desktop", "mp3") },
-    { act: "saveAs", icon: "i-folder", label: "Zapisz jako…", run: run("saveAs", "wav") },
+    { act: "desktop-wav", icon: "i-desktop", label: tr("Na pulpit – WAV"), run: run("desktop", "wav") },
+    { act: "desktop-mp3", icon: "i-desktop", label: tr("Na pulpit – MP3"), run: run("desktop", "mp3") },
+    { act: "saveAs", icon: "i-folder", label: tr("Zapisz jako…"), run: run("saveAs", "wav") },
   ]);
 }
 
@@ -655,7 +656,7 @@ export async function sendAudio(id) {
     else {
       const seq = V.p.seq;
       const it = M.detachAudio(V.p, id);
-      if (!it) return toast("Ten klip nie ma dźwięku.", "error");
+      if (!it) return toast(tr("Ten klip nie ma dźwięku."), "error");
       itemId = it.id;
       detachedNow = { clip: id, item: it.id, seq, seqAfter: V.p.seq };
       changed();
@@ -671,7 +672,7 @@ export async function sendAudio(id) {
   };
   let back = null;
   try {
-    const r = await saveAudio(V.p, { kind: "item", id: itemId }, "audio", "wav", (fn) => busy("Przygotowywanie dźwięku…", fn));
+    const r = await saveAudio(V.p, { kind: "item", id: itemId }, "audio", "wav", (fn) => busy(tr("Przygotowywanie dźwięku…"), fn));
     back = r?.result ?? null;
   } catch (e) {
     toast(IO.errText(e), "error");
@@ -681,10 +682,10 @@ export async function sendAudio(id) {
   try {
     info = { ...(await IO.probe(back.path)), path: back.path };
   } catch (e) {
-    toast(`Nie można otworzyć ${IO.fileName(back.path)}: ${IO.errText(e)}`, "error");
+    toast(tr`Nie można otworzyć ${IO.fileName(back.path)}: ${IO.errText(e)}`, "error");
     return undoDetach();
   }
-  if (!M.findItem(V.p, itemId)) return toast("Element dźwięku został usunięty z osi czasu.", "error");
+  if (!M.findItem(V.p, itemId)) return toast(tr("Element dźwięku został usunięty z osi czasu."), "error");
   const m = V.p.media.find((x) => IO.samePath(x.path, back.path)) ?? M.addMedia(V.p, info);
   M.replaceAudio(V.p, itemId, m.id);
   commit(before);
@@ -695,7 +696,7 @@ export async function sendAudio(id) {
 /** Okno eksportu filmu (Ctrl+E). */
 export function openExport() {
   if (V.ffmpegError) return toast(V.ffmpegError, "error");
-  if (!V.p.v1.length) return toast("Dodaj klip na oś czasu, aby wyeksportować film.", "error");
+  if (!V.p.v1.length) return toast(tr("Dodaj klip na oś czasu, aby wyeksportować film."), "error");
   player?.pause();
   exporter.open();
 }
@@ -723,9 +724,9 @@ function bindUi() {
   shortcuts.export = openExport;
   $("#vd-export").addEventListener("click", openExport);
   $("#vd-frame").addEventListener("click", (e) => popMenu(e.currentTarget, [
-    { act: "desktop", icon: "i-desktop", label: "Zapisz na pulpicie", run: () => exportFrame("desktop") },
-    { act: "saveAs", icon: "i-folder", label: "Zapisz jako…", run: () => exportFrame("saveAs") },
-    { act: "photo", icon: "i-photo", label: "Otwórz w Zdjęciach", run: () => exportFrame("photo") },
+    { act: "desktop", icon: "i-desktop", label: tr("Zapisz na pulpicie"), run: () => exportFrame("desktop") },
+    { act: "saveAs", icon: "i-folder", label: tr("Zapisz jako…"), run: () => exportFrame("saveAs") },
+    { act: "photo", icon: "i-photo", label: tr("Otwórz w Zdjęciach"), run: () => exportFrame("photo") },
   ]));
   actions.exportAudio = exportAudioMenu;
   actions.sendAudio = sendAudio;
@@ -779,7 +780,7 @@ function bindUi() {
       if (V.ffmpegError) return toast(V.ffmpegError, "error");
       const media = paths?.filter(IO.isMediaPath) ?? [];
       if (media.length) addPaths(media);
-      else if (paths?.length) toast("Tego formatu nie da się otworzyć w obszarze Wideo.", "error");
+      else if (paths?.length) toast(tr("Tego formatu nie da się otworzyć w obszarze Wideo."), "error");
     }
   });
 }
@@ -798,7 +799,7 @@ async function restoreSaved() {
 async function boot() {
   bindUi();
   try {
-    if (!window.__TAURI__) throw "Obszar Wideo działa tylko w aplikacji Cut Cut.";
+    if (!window.__TAURI__) throw tr("Obszar Wideo działa tylko w aplikacji Cut Cut.");
     await IO.ffmpegStatus();
   } catch (e) {
     V.ffmpegError = IO.errText(e);

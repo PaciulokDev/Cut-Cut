@@ -1,4 +1,6 @@
 // Komunikacja obszaru Wideo z częścią Rust (FFmpeg, okna plików, protokół zasobów).
+import { tr } from "../i18n.js";
+
 
 const tauri = () => window.__TAURI__;
 const invoke = (cmd, args) => tauri().core.invoke(cmd, args);
@@ -22,8 +24,8 @@ export async function pickMedia() {
     multiple: true,
     directory: false,
     filters: [
-      { name: "Filmy i dźwięk", extensions: [...VIDEO_EXTS, ...AUDIO_EXTS] },
-      { name: "Wszystkie pliki", extensions: ["*"] },
+      { name: tr("Filmy i dźwięk"), extensions: [...VIDEO_EXTS, ...AUDIO_EXTS] },
+      { name: tr("Wszystkie pliki"), extensions: ["*"] },
     ],
   });
   if (!res) return null;
@@ -76,7 +78,7 @@ export async function pickSave(defaultPath, filters) {
   return path;
 }
 
-export async function ask(message, title, okLabel = "Tak", cancelLabel = "Anuluj") {
+export async function ask(message, title, okLabel = tr("Tak"), cancelLabel = tr("Anuluj")) {
   const dialog = tauri()?.dialog;
   if (!dialog) return confirm(message);
   return dialog.ask(message, { title, kind: "info", okLabel, cancelLabel });

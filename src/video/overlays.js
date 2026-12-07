@@ -5,6 +5,7 @@
 // płótno → piksele CSS płótna edycji (które leży na całym podglądzie). Geometria uchwytów
 // z photo/inkedit.js z B = macierz jednostkowa.
 
+import { tr } from "../i18n.js";
 import * as M from "./model.js";
 import * as G from "../photo/geometry.js";
 import * as Ink from "../photo/ink.js";
@@ -429,7 +430,7 @@ export function createOverlayEditor({ canvas, textarea, getProject, getTime, vie
 
 /* ------------------------------ Panel „Element” ------------------------------ */
 
-const KIND_LABEL = { arrow: "Strzałka", line: "Linia", rect: "Prostokąt", ellipse: "Elipsa", text: "Tekst", pen: "Pisak", marker: "Zakreślacz" };
+const KIND_LABEL = { arrow: tr("Strzałka"), line: tr("Linia"), rect: tr("Prostokąt"), ellipse: tr("Elipsa"), text: tr("Tekst"), pen: tr("Pisak"), marker: tr("Zakreślacz") };
 
 /** Panel właściwości obiektu T1 (budowany przez inspector.extra.t1). */
 export function overlayPanel(ui, id, { getProject, edit, onAction, editor }) {
@@ -461,7 +462,7 @@ export function overlayPanel(ui, id, { getProject, edit, onAction, editor }) {
   }
   const own = document.createElement("label");
   own.className = "swatch custom";
-  own.title = "Własny kolor";
+  own.title = tr("Własny kolor");
   const custom = document.createElement("input");
   custom.type = "color";
   own.appendChild(custom);
@@ -481,9 +482,9 @@ export function overlayPanel(ui, id, { getProject, edit, onAction, editor }) {
   });
 
   const size = isText
-    ? slider({ label: "Wielkość", min: 10, max: 400, def: 64, get: () => mark()?.size, set: setMark((m, v) => (m.size = v)) })
-    : slider({ label: "Grubość", min: 1, max: 60, def: 8, get: () => mark()?.w, set: setMark((m, v) => (m.w = v)) });
-  const textOpts = isText && chips([{ label: "Pogrubienie", value: "bold" }, { label: "Tło", value: "bg" }], {
+    ? slider({ label: tr("Wielkość"), min: 10, max: 400, def: 64, get: () => mark()?.size, set: setMark((m, v) => (m.size = v)) })
+    : slider({ label: tr("Grubość"), min: 1, max: 60, def: 8, get: () => mark()?.w, set: setMark((m, v) => (m.w = v)) });
+  const textOpts = isText && chips([{ label: tr("Pogrubienie"), value: "bold" }, { label: tr("Tło"), value: "bg" }], {
     get: () => "",
     set: (p, k) => setMark((m) => (m[k] = !m[k]))(p),
     cls: "small vi-toggles",
@@ -492,7 +493,7 @@ export function overlayPanel(ui, id, { getProject, edit, onAction, editor }) {
     for (const c of textOpts.children) c.classList.toggle("active", !!mark()?.[c.dataset.value]);
   });
   const angle = IE.ROTATABLE.has(m0.t) && slider({
-    label: "Kąt", min: -180, max: 180, def: 0, fmt: (v) => `${Math.round(v)}°`,
+    label: tr("Kąt"), min: -180, max: 180, def: 0, fmt: (v) => `${Math.round(v)}°`,
     get: () => (mark() ? IE.objAngle(mark(), [1, 0, 0, 1, 0, 0]) : null),
     set: setMark((m, v) => IE.rotateMark(m, structuredClone(m), v - IE.objAngle(m, [1, 0, 0, 1, 0, 0]), [1, 0, 0, 1, 0, 0])),
   });
@@ -500,18 +501,18 @@ export function overlayPanel(ui, id, { getProject, edit, onAction, editor }) {
   const box = document.createElement("div");
   box.id = "vi-overlay";
   box.append(
-    section(null, hint(() => `${KIND_LABEL[mark()?.t] ?? "Obiekt"} · ${(o()?.start ?? 0).toFixed(1)}–${((o()?.start ?? 0) + (o()?.duration ?? 0)).toFixed(1)} s`)),
-    section("Wygląd", sw, size, textOpts, angle,
-      isText && button("Edytuj tekst", "i-text", () => editor?.startText(id), "pbtn wide")),
-    section("Czas",
-      slider({ label: "Początek", min: 0, max: Math.ceil(D() * 10) / 10, step: 0.1, def: 0, fmt: (v) => `${v.toFixed(1)} s`,
+    section(null, hint(() => `${KIND_LABEL[mark()?.t] ?? tr("Obiekt")} · ${(o()?.start ?? 0).toFixed(1)}–${((o()?.start ?? 0) + (o()?.duration ?? 0)).toFixed(1)} s`)),
+    section(tr("Wygląd"), sw, size, textOpts, angle,
+      isText && button(tr("Edytuj tekst"), "i-text", () => editor?.startText(id), "pbtn wide")),
+    section(tr("Czas"),
+      slider({ label: tr("Początek"), min: 0, max: Math.ceil(D() * 10) / 10, step: 0.1, def: 0, fmt: (v) => `${v.toFixed(1)} s`,
         get: () => o()?.start, set: setMark((m, v, it) => (it.start = Math.max(0, v))) }),
-      slider({ label: "Czas trwania", min: 0.2, max: 30, step: 0.1, def: M.OVERLAY_DEFAULT, fmt: (v) => `${v.toFixed(1)} s`,
+      slider({ label: tr("Czas trwania"), min: 0.2, max: 30, step: 0.1, def: M.OVERLAY_DEFAULT, fmt: (v) => `${v.toFixed(1)} s`,
         get: () => o()?.duration, set: setMark((m, v, it) => (it.duration = v)) }),
-      slider({ label: "Pojawianie i znikanie", min: 0, max: 1, step: 0.05, def: 0, fmt: (v) => `${v.toFixed(2)} s`,
+      slider({ label: tr("Pojawianie i znikanie"), min: 0, max: 1, step: 0.05, def: 0, fmt: (v) => `${v.toFixed(2)} s`,
         get: () => o()?.fade, set: setMark((m, v, it) => (it.fade = v)) }),
     ),
-    section(null, button("Usuń", "i-trash", () => onAction("remove", id), "pbtn ghost wide")),
+    section(null, button(tr("Usuń"), "i-trash", () => onAction("remove", id), "pbtn ghost wide")),
   );
-  return { title: "Element", el: box };
+  return { title: tr("Element"), el: box };
 }

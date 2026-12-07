@@ -182,59 +182,61 @@ pub fn validate(job: &RenderJob) -> Result<(), String> {
     match (&o.vcodec, vcodecs) {
         (Some(v), Some(list)) if list.contains(&v.as_str()) => {}
         (None, None) => {}
-        (Some(v), _) => return Err(format!("Kodek {v} nie pasuje do formatu {}.", o.container)),
-        (None, Some(_)) => return Err(format!("Format {} wymaga obrazu.", o.container)),
+        (Some(v), _) => {
+            return Err(tr!("Kodek {v} nie pasuje do formatu {}.", "Codec {v} doesn't fit the {} format.", o.container))
+        }
+        (None, Some(_)) => return Err(tr!("Format {} wymaga obrazu.", "The {} format needs video.", o.container)),
     }
     if let Some(a) = &o.acodec {
         if !acodecs.contains(&a.as_str()) {
-            return Err(format!("Kodek {a} nie pasuje do formatu {}.", o.container));
+            return Err(tr!("Kodek {a} nie pasuje do formatu {}.", "Codec {a} doesn't fit the {} format.", o.container));
         }
     } else if o.vcodec.is_none() {
-        return Err("Brak kodeka dźwięku.".into());
+        return Err(tr!("Brak kodeka dźwięku.", "No audio codec."));
     }
     if let Some(hw) = &o.hw {
         let v = o.vcodec.as_deref().unwrap_or("");
         if !["nvenc", "qsv", "amf"].contains(&hw.as_str()) || !["h264", "h265", "av1"].contains(&v) {
-            return Err(format!("Kodowanie sprzętowe {hw} niedostępne dla {v}."));
+            return Err(tr!("Kodowanie sprzętowe {hw} niedostępne dla {v}.", "Hardware encoding {hw} is not available for {v}."));
         }
     }
     if o.vcodec.is_some() && job.clips.is_empty() {
-        return Err("Oś czasu jest pusta.".into());
+        return Err(tr!("Oś czasu jest pusta.", "The timeline is empty."));
     }
     if job.clips.is_empty() && job.audio.is_empty() {
-        return Err("Oś czasu jest pusta.".into());
+        return Err(tr!("Oś czasu jest pusta.", "The timeline is empty."));
     }
     if o.w < 2 || o.h < 2 || !(o.fps > 0.0) {
-        return Err("Nieprawidłowy rozmiar lub liczba klatek.".into());
+        return Err(tr!("Nieprawidłowy rozmiar lub liczba klatek.", "Invalid size or frame count."));
     }
     let srcs = job.clips.iter().map(|c| c.path.as_str()).chain(job.audio.iter().map(|a| a.path.as_str()));
     for p in srcs {
         if same_path(p, &o.path) {
-            return Err("Nie można zapisać do pliku źródłowego.".into());
+            return Err(tr!("Nie można zapisać do pliku źródłowego.", "Cannot overwrite a source file."));
         }
     }
     for (i, c) in job.clips.iter().enumerate() {
         if !(0.25 - 1e-9..=4.0 + 1e-9).contains(&c.speed) {
-            return Err("Tempo klipu musi być między 0,25× a 4×.".into());
+            return Err(tr!("Tempo klipu musi być między 0,25× a 4×.", "Clip speed must be between 0.25× and 4×."));
         }
         if !(c.src_in >= 0.0 && c.src_out > c.src_in) {
-            return Err("Klip ma nieprawidłowy zakres.".into());
+            return Err(tr!("Klip ma nieprawidłowy zakres.", "A clip has an invalid range."));
         }
         if let Some(t) = &c.transition {
             if i > 0 && t.kind != "none" && !TRANSITIONS.contains(&t.kind.as_str()) {
-                return Err(format!("Nieznane przejście: {}", t.kind));
+                return Err(tr!("Nieznane przejście: {}", "Unknown transition: {}", t.kind));
             }
         }
         // Przejście do klipu i z klipu nie mogą na siebie nachodzić (oś czasu w interfejsie
         // ogranicza je do połowy klipu; klatka z kawałka osi zaczyna się na początku przejścia).
         let next = if i + 1 < job.clips.len() { trans_len(job, i + 1) } else { 0.0 };
         if trans_len(job, i) + next > clip_len(c) + 1e-6 {
-            return Err("Przejścia nachodzą na siebie – klip jest za krótki.".into());
+            return Err(tr!("Przejścia nachodzą na siebie – klip jest za krótki.", "Transitions overlap – a clip is too short."));
         }
     }
     for a in &job.audio {
         if !(0.25 - 1e-9..=4.0 + 1e-9).contains(&a.speed) || !(a.src_in >= 0.0 && a.src_out > a.src_in) {
-            return Err("Element dźwięku ma nieprawidłowy zakres lub tempo.".into());
+            return Err(tr!("Element dźwięku ma nieprawidłowy zakres lub tempo.", "An audio item has an invalid range or speed."));
         }
     }
     Ok(())
@@ -498,7 +500,7 @@ pub fn plan(job: &RenderJob) -> Result<Plan, String> {
             let name = format!("o{k}.png");
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(ov.png.trim())
-                .map_err(|e| format!("Uszkodzony obrazek nakładki: {e}"))?;
+                .map_err(|e| tr!("Uszkodzony obrazek nakładki: {e}", "Damaged overlay image: {e}"))?;
             files.push((name.clone(), bytes));
             let idx = add_input(&mut args, vec![
                 "-loop".into(), "1".into(), "-framerate".into(), num(fps), "-t".into(), num(total), "-i".into(), name,
@@ -618,7 +620,7 @@ fn part_path(out: &Path) -> PathBuf {
 pub fn execute(job: &RenderJob, id: &str, tmp_root: &Path, on_progress: impl FnMut(f64)) -> Result<(), String> {
     let plan = plan(job)?;
     let dir = tmp_root.join(id.replace([':', '/', '\\'], "_"));
-    let io = |e: std::io::Error| format!("Błąd zapisu plików tymczasowych: {e}");
+    let io = |e: std::io::Error| tr!("Błąd zapisu plików tymczasowych: {e}", "Error writing temporary files: {e}");
     std::fs::create_dir_all(&dir).map_err(io)?;
     let result = (|| {
         for (name, bytes) in &plan.files {
@@ -626,7 +628,7 @@ pub fn execute(job: &RenderJob, id: &str, tmp_root: &Path, on_progress: impl FnM
         }
         let out = PathBuf::from(&job.output.path);
         if let Some(parent) = out.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("Nie można utworzyć folderu docelowego: {e}"))?;
+            std::fs::create_dir_all(parent).map_err(|e| tr!("Nie można utworzyć folderu docelowego: {e}", "Cannot create the destination folder: {e}"))?;
         }
         let part = part_path(&out);
         let mut args: Vec<std::ffi::OsString> = plan.args.iter().map(Into::into).collect();
@@ -634,7 +636,7 @@ pub fn execute(job: &RenderJob, id: &str, tmp_root: &Path, on_progress: impl FnM
         let total = if job.output.seek.is_some() { 0.0 } else { plan.duration };
         let r = crate::ffmpeg::run(id, &args, Some(&dir), total, on_progress);
         match r {
-            Ok(()) => std::fs::rename(&part, &out).map_err(|e| format!("Nie można zapisać pliku: {e}")),
+            Ok(()) => std::fs::rename(&part, &out).map_err(|e| tr!("Nie można zapisać pliku: {e}", "Cannot save the file: {e}")),
             Err(e) => {
                 let _ = std::fs::remove_file(&part);
                 Err(e)
@@ -673,7 +675,7 @@ pub fn video_frame(app: AppHandle, job: RenderJob) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn audio_export(app: AppHandle, job: RenderJob, id: String, on_progress: Channel<f64>) -> Result<(), String> {
     if job.output.vcodec.is_some() {
-        return Err("Eksport dźwięku nie może zawierać obrazu.".into());
+        return Err(tr!("Eksport dźwięku nie może zawierać obrazu.", "An audio export cannot contain video."));
     }
     video_export(app, job, id, on_progress)
 }

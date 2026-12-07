@@ -1,4 +1,6 @@
 // Komunikacja obszaru Dźwięk z częścią Rust (FFmpeg) i okna plików.
+import { tr } from "../i18n.js";
+
 
 const tauri = () => window.__TAURI__;
 export const hasNative = () => !!window.__TAURI__;
@@ -21,7 +23,7 @@ export const EXPORT_FORMATS = [
   { id: "mp3", label: "MP3", ext: "mp3", rates: [128, 192, 320], def: 192 },
   { id: "m4a", label: "M4A (AAC)", ext: "m4a", rates: [128, 192, 256], def: 192 },
   { id: "ogg", label: "OGG", ext: "ogg", rates: [160, 224, 320], def: 224 },
-  { id: "opus", label: "Opus", ext: "opus", rates: [64, 96, 128], def: 96, note: "Opus zapisuje zawsze w 48 kHz – świetny do mowy." },
+  { id: "opus", label: "Opus", ext: "opus", rates: [64, 96, 128], def: 96, note: tr("Opus zapisuje zawsze w 48 kHz – świetny do mowy.") },
 ];
 
 /** Okno wyboru nagrań (wiele naraz). Zwraca tablicę ścieżek lub null. */
@@ -30,8 +32,8 @@ export async function pickAudio() {
     multiple: true,
     directory: false,
     filters: [
-      { name: "Dźwięk i filmy", extensions: AUDIO_EXTS },
-      { name: "Wszystkie pliki", extensions: ["*"] },
+      { name: tr("Dźwięk i filmy"), extensions: AUDIO_EXTS },
+      { name: tr("Wszystkie pliki"), extensions: ["*"] },
     ],
   });
   if (!res) return null;
@@ -51,7 +53,7 @@ export async function pickSavePath(defaultName, fmt) {
 /** Rozplata próbki z odpowiedzi Rust do AudioBuffera (bez dodatkowych kopii w JS). */
 function toAudioBuffer(samples, rate, channels) {
   const frames = Math.floor(samples.length / channels);
-  if (!frames) throw new Error("Plik nie zawiera próbek dźwięku");
+  if (!frames) throw new Error(tr("Plik nie zawiera próbek dźwięku"));
   const buf = new AudioBuffer({ numberOfChannels: channels, length: frames, sampleRate: rate });
   for (let c = 0; c < channels; c++) {
     const dst = buf.getChannelData(c);
@@ -123,7 +125,7 @@ export async function ffmpegStatus() {
 }
 
 /** Okno pytania Tak/Nie (systemowe w aplikacji, przeglądarkowe poza nią). */
-export async function ask(message, title, okLabel = "Tak", cancelLabel = "Anuluj") {
+export async function ask(message, title, okLabel = tr("Tak"), cancelLabel = tr("Anuluj")) {
   const dialog = tauri()?.dialog;
   if (!dialog) return confirm(message);
   return dialog.ask(message, { title, kind: "info", okLabel, cancelLabel });

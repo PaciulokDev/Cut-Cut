@@ -1,12 +1,13 @@
 // Silnik dźwięku (Web Audio): odtwarzanie z efektami na żywo i render offline.
 // Podgląd i eksport używają tego samego łańcucha: segmenty → fade in → fade out → korektor → głośność.
 
+import { tr } from "../i18n.js";
 import { docLength } from "./timeline.js";
 
 export const EQ_BANDS = [
-  { key: "bass", label: "Basy", type: "lowshelf", freq: 120 },
-  { key: "mid", label: "Średnie", type: "peaking", freq: 1000, q: 0.7 },
-  { key: "treble", label: "Soprany", type: "highshelf", freq: 6000 },
+  { key: "bass", label: tr("Basy"), type: "lowshelf", freq: 120 },
+  { key: "mid", label: tr("Średnie"), type: "peaking", freq: 1000, q: 0.7 },
+  { key: "treble", label: tr("Soprany"), type: "highshelf", freq: 6000 },
 ];
 
 export const defaultFx = () => ({ volume: 0, eq: { bass: 0, mid: 0, treble: 0 }, fadeIn: 0, fadeOut: 0 });

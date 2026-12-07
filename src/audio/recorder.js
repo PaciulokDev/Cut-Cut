@@ -1,11 +1,13 @@
 // Nagrywanie z mikrofonu: surowe PCM (bez kompresji i bez „poprawiania” głosu przez system).
 
 /** Lista wejść audio. Nazwy są dostępne dopiero po udzieleniu zgody na mikrofon. */
+import { tr } from "../i18n.js";
+
 export async function listInputs() {
   const all = await navigator.mediaDevices?.enumerateDevices?.() ?? [];
   return all
     .filter((d) => d.kind === "audioinput")
-    .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Mikrofon ${i + 1}` }));
+    .map((d, i) => ({ deviceId: d.deviceId, label: d.label || tr`Mikrofon ${i + 1}` }));
 }
 
 /** Czytelny komunikat dla błędu getUserMedia. */
@@ -13,14 +15,14 @@ export function micError(err) {
   switch (err?.name) {
     case "NotAllowedError":
     case "SecurityError":
-      return "Brak dostępu do mikrofonu. Zezwól aplikacjom na używanie mikrofonu w Ustawieniach Windows (Prywatność → Mikrofon).";
+      return tr("Brak dostępu do mikrofonu. Zezwól aplikacjom na używanie mikrofonu w Ustawieniach Windows (Prywatność → Mikrofon).");
     case "NotFoundError":
     case "OverconstrainedError":
-      return "Nie znaleziono mikrofonu. Podłącz mikrofon i spróbuj ponownie.";
+      return tr("Nie znaleziono mikrofonu. Podłącz mikrofon i spróbuj ponownie.");
     case "NotReadableError":
-      return "Mikrofon jest zajęty przez inny program albo niedostępny.";
+      return tr("Mikrofon jest zajęty przez inny program albo niedostępny.");
     default:
-      return `Nie udało się uruchomić mikrofonu: ${err?.message ?? err}`;
+      return tr`Nie udało się uruchomić mikrofonu: ${err?.message ?? err}`;
   }
 }
 
@@ -36,7 +38,7 @@ export class Recorder {
 
   async start(deviceId = "") {
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw Object.assign(new Error("Ten system nie udostępnia mikrofonu."), { name: "NotFoundError" });
+      throw Object.assign(new Error(tr("Ten system nie udostępnia mikrofonu.")), { name: "NotFoundError" });
     }
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {

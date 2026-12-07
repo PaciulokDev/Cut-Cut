@@ -3,22 +3,23 @@
 // Ścieżki: V1 – klipy jeden za drugim (bez przerw, przejścia nakładają sąsiadów),
 // T1 – tekst i obiekty w czasie, A1 – odłączony dźwięk klipów, A2 – dodatkowy dźwięk.
 // Czas w sekundach. Funkcje zmieniają projekt w miejscu i zwracają wynik.
+import { tr } from "../i18n.js";
 
 export const TRANSITIONS = [
-  { id: "none", label: "Brak" },
-  { id: "fade", label: "Przenikanie" },
-  { id: "fadeblack", label: "Przez czerń" },
-  { id: "fadewhite", label: "Przez biel" },
-  { id: "wipeleft", label: "Wycieranie w lewo" },
-  { id: "wiperight", label: "Wycieranie w prawo" },
-  { id: "slideleft", label: "Przesunięcie w lewo" },
-  { id: "slideright", label: "Przesunięcie w prawo" },
-  { id: "circleopen", label: "Koło" },
+  { id: "none", label: tr("Brak") },
+  { id: "fade", label: tr("Przenikanie") },
+  { id: "fadeblack", label: tr("Przez czerń") },
+  { id: "fadewhite", label: tr("Przez biel") },
+  { id: "wipeleft", label: tr("Wycieranie w lewo") },
+  { id: "wiperight", label: tr("Wycieranie w prawo") },
+  { id: "slideleft", label: tr("Przesunięcie w lewo") },
+  { id: "slideright", label: tr("Przesunięcie w prawo") },
+  { id: "circleopen", label: tr("Koło") },
 ];
 export const FITS = [
-  { id: "fit", label: "Dopasuj" },
-  { id: "fill", label: "Wypełnij" },
-  { id: "blur", label: "Rozmyte tło" },
+  { id: "fit", label: tr("Dopasuj") },
+  { id: "fill", label: tr("Wypełnij") },
+  { id: "blur", label: tr("Rozmyte tło") },
 ];
 export const EDGES = ["none", "black", "white"];
 export const STD_FPS = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];

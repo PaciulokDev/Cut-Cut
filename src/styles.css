@@ -139,6 +139,114 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .drag-fill { flex: 1; }
 
+/* ---- Język, wsparcie, o programie ---- */
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 6px;
+}
+.lang-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 3px 0 8px;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  color: var(--faint);
+}
+.lang-switch > .ico { width: 14px; height: 14px; margin-right: 4px; }
+.lang-btn {
+  height: 22px;
+  min-width: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .4px;
+  color: var(--muted);
+  transition: background .12s, color .12s;
+}
+.lang-btn:hover { color: var(--text); }
+.lang-btn.active {
+  color: var(--text);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.top-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  transition: background .12s, color .12s;
+}
+.top-btn .ico { width: 16px; height: 16px; }
+.top-btn:hover { background: var(--raised); color: var(--text); }
+.top-heart { --heart: #ff5d7a; padding: 0 10px 0 8px; font-size: 12px; }
+.top-heart .ico { color: var(--heart); fill: color-mix(in srgb, var(--heart) 30%, transparent); transition: transform .2s var(--ease), fill .2s; }
+.top-heart:hover { background: color-mix(in srgb, var(--heart) 14%, transparent); }
+.top-heart:hover .ico { transform: scale(1.15); fill: var(--heart); }
+
+.modal.about { width: 440px; }
+.about-head { display: flex; align-items: center; gap: 14px; }
+.about-mark { width: 44px; height: 44px; border-radius: 12px; }
+.about-head h2 { margin: 0; font-size: 20px; }
+.about-ver { font-size: 12px; color: var(--faint); }
+.about-lead { margin: 14px 0 18px; color: var(--muted); }
+.about-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 8px;
+}
+.about-credits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.about-credits li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.about-name { font-weight: 600; }
+.about-role { color: var(--muted); font-size: 12px; text-align: right; }
+.about-support {
+  --heart: #ff5d7a;
+  display: flex;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--heart) 13%, var(--panel)), var(--panel) 75%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--heart) 30%, var(--border));
+}
+.about-support-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: var(--heart);
+  background: color-mix(in srgb, var(--heart) 16%, transparent);
+}
+.about-support-icon .ico { width: 20px; height: 20px; fill: var(--heart); stroke: var(--heart); }
+.about-support-title { font-weight: 600; margin-bottom: 4px; }
+.about-support p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+.about-coffee .about-url { color: var(--muted); font-weight: 400; }
+.about-coffee .about-ext { width: 13px; height: 13px; opacity: .6; }
+.about-actions { align-items: center; }
+.about-license { margin-right: auto; font-size: 11.5px; color: var(--faint); }
+
 .window-controls { display: flex; }
 .wc {
   width: 46px;

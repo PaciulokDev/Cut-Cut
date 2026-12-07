@@ -4,6 +4,7 @@
 // synchronizują wartości kontrolek (przeciągany suwak nie znika w trakcie ruchu).
 // Suwaki: `input` → edit(fn, true) – podgląd bez historii, `change` → edit(fn) – jeden krok.
 
+import { tr, decimal } from "../i18n.js";
 import * as M from "./model.js";
 import { FILTERS } from "../photo/filters.js";
 import { colorFn, isIdentity } from "./color.js";
@@ -17,12 +18,12 @@ export const FORMATS = [
 ];
 const SHORT_SIDES = [720, 1080, 1440, 2160];
 const COLOR_SLIDERS = [
-  { key: "bright", label: "Jasność", min: -100, max: 100, def: 0 },
-  { key: "contrast", label: "Kontrast", min: -100, max: 100, def: 0 },
+  { key: "bright", label: tr("Jasność"), min: -100, max: 100, def: 0 },
+  { key: "contrast", label: tr("Kontrast"), min: -100, max: 100, def: 0 },
   { key: "gamma", label: "Gamma", min: 20, max: 300, def: 100, fmt: (v) => (v / 100).toFixed(2) },
-  { key: "sat", label: "Nasycenie", min: -100, max: 100, def: 0 },
-  { key: "temp", label: "Temperatura", min: -100, max: 100, def: 0 },
-  { key: "tint", label: "Odcień", min: -100, max: 100, def: 0 },
+  { key: "sat", label: tr("Nasycenie"), min: -100, max: 100, def: 0 },
+  { key: "temp", label: tr("Temperatura"), min: -100, max: 100, def: 0 },
+  { key: "tint", label: tr("Odcień"), min: -100, max: 100, def: 0 },
 ];
 const SPEED_BUTTONS = [0.5, 1, 1.5, 2];
 const even = (v) => Math.max(2, Math.round(v / 2) * 2);
@@ -58,7 +59,7 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
   function slider({ label, min, max, step = 1, def, get, set, fmt = String, toUi = (v) => v, fromUi = (v) => v, id }) {
     const row = document.createElement("div");
     row.className = "srow";
-    row.title = "Dwuklik – przywróć domyślne";
+    row.title = tr("Dwuklik – przywróć domyślne");
     row.innerHTML = `<div class="srow-top"><span>${label}</span><span class="srow-val"></span></div>
       <input type="range" min="${min}" max="${max}" step="${step}">`;
     const input = row.querySelector("input"), val = row.querySelector(".srow-val");
@@ -143,7 +144,7 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
     const cv = () => P().canvas;
     const setCanvas = (p, c) => (p.canvas = { ...p.canvas, ...c, auto: false });
     // „Jak materiał” – rozmiar i FPS pierwszego klipu (M.fitCanvas); pozostałe wyłączają ten tryb.
-    const fmt = chips([{ label: "Jak materiał", value: "auto" }, ...FORMATS.map((f) => ({ label: f.id, value: f.id }))], {
+    const fmt = chips([{ label: tr("Jak materiał"), value: "auto" }, ...FORMATS.map((f) => ({ label: f.id, value: f.id }))], {
       get: () => (cv().auto ? "auto" : formatOf(cv())?.id ?? ""),
       set: (p, id) => {
         if (id !== "auto") return setCanvas(p, canvasForFormat(p.canvas, FORMATS.find((f) => f.id === id)));
@@ -160,20 +161,20 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
       },
       cls: "small",
     });
-    const fps = chips(M.STD_FPS.map((f) => ({ label: String(f).replace(".", ","), value: f })), {
+    const fps = chips(M.STD_FPS.map((f) => ({ label: decimal(f), value: f })), {
       get: () => cv().fps,
       set: (p, f) => setCanvas(p, { fps: f }),
       cls: "small",
     });
     const edge = (which, labels) => {
       const len = slider({
-        label: "Długość", min: 0.2, max: 3, step: 0.1, def: 0.5, fmt: fmtSec,
+        label: tr("Długość"), min: 0.2, max: 3, step: 0.1, def: 0.5, fmt: fmtSec,
         get: () => P()[which].duration,
         set: (p, v) => (p[which] = { ...p[which], duration: v }),
       });
       syncs.push(() => (len.hidden = P()[which].type === "none"));
       return [
-        chips([["none", "Brak"], ["black", labels[0]], ["white", labels[1]]].map(([value, l]) => ({ label: l, value })), {
+        chips([["none", tr("Brak")], ["black", labels[0]], ["white", labels[1]]].map(([value, l]) => ({ label: l, value })), {
           get: () => P()[which].type,
           set: (p, type) => (p[which] = { ...p[which], type }),
           cls: "seg",
@@ -184,36 +185,36 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
     const box = document.createElement("div");
     box.id = "vi-project";
     box.append(
-      section("Format", fmt, hint(() => `Rozdzielczość: ${cv().w} × ${cv().h}` + (cv().auto ? (P().v1.length ? " – jak pierwszy klip" : " – dopasuje się do pierwszego klipu") : ""))),
-      section("Rozdzielczość", res),
-      section("Klatki na sekundę", fps),
-      section("Początek filmu", ...edge("intro", ["Z czerni", "Z bieli"])),
-      section("Koniec filmu", ...edge("outro", ["Do czerni", "Do bieli"])),
-      section(null, hint(() => (P().v1.length ? "Zaznacz klip na osi czasu, aby zmienić jego tempo, głośność i kolory." : "Dodaj klipy z galerii na oś czasu."))),
+      section(tr("Format"), fmt, hint(() => tr`Rozdzielczość: ${cv().w} × ${cv().h}` + (cv().auto ? (P().v1.length ? tr(" – jak pierwszy klip") : tr(" – dopasuje się do pierwszego klipu")) : ""))),
+      section(tr("Rozdzielczość"), res),
+      section(tr("Klatki na sekundę"), fps),
+      section(tr("Początek filmu"), ...edge("intro", [tr("Z czerni"), tr("Z bieli")])),
+      section(tr("Koniec filmu"), ...edge("outro", [tr("Do czerni"), tr("Do bieli")])),
+      section(null, hint(() => (P().v1.length ? tr("Zaznacz klip na osi czasu, aby zmienić jego tempo, głośność i kolory.") : tr("Dodaj klipy z galerii na oś czasu.")))),
     );
-    return { title: "Projekt", el: box };
+    return { title: tr("Projekt"), el: box };
   }
 
   /** Wspólne suwaki tempa, głośności i wyciszeń dla klipu i elementu dźwięku. */
   function soundControls(id) {
     const item = () => M.findItem(getProject(), id)?.item;
     const speed = slider({
-      label: "Tempo", min: 0, max: 100, step: 0.5, def: 1, id: "vi-speed",
+      label: tr("Tempo"), min: 0, max: 100, step: 0.5, def: 1, id: "vi-speed",
       get: () => item()?.speed, set: (p, v) => M.setSpeed(p, id, v),
-      toUi: speedToUi, fromUi: uiToSpeed, fmt: (v) => `${v.toFixed(2).replace(".", ",")}×`,
+      toUi: speedToUi, fromUi: uiToSpeed, fmt: (v) => `${decimal(v.toFixed(2))}×`,
     });
-    const quick = chips(SPEED_BUTTONS.map((s) => ({ label: `${String(s).replace(".", ",")}×`, value: s })), {
+    const quick = chips(SPEED_BUTTONS.map((s) => ({ label: `${decimal(s)}×`, value: s })), {
       get: () => item()?.speed, set: (p, v) => M.setSpeed(p, id, v), cls: "small vi-speeds",
     });
     const vol = slider({
-      label: "Głośność", min: 0, max: 200, def: 100, id: "vi-volume", fmt: fmtPct,
+      label: tr("Głośność"), min: 0, max: 200, def: 100, id: "vi-volume", fmt: fmtPct,
       get: () => (item() ? item().volume * 100 : null), set: (p, v) => M.setVolume(p, id, v / 100),
     });
     const fade = (k, l) => slider({
       label: l, min: 0, max: 5, step: 0.1, def: 0, fmt: fmtSec,
       get: () => item()?.[k], set: (p, v) => { const f = M.findItem(p, id); if (f) f.item[k] = v; },
     });
-    return [speed, quick, vol, fade("fadeIn", "Narastanie dźwięku"), fade("fadeOut", "Wyciszanie dźwięku")];
+    return [speed, quick, vol, fade("fadeIn", tr("Narastanie dźwięku")), fade("fadeOut", tr("Wyciszanie dźwięku"))];
   }
 
   function clipPanel(id) {
@@ -221,7 +222,7 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
     const media = () => M.mediaOf(getProject(), clip()?.media);
     const tabs = document.createElement("div");
     tabs.className = "ph-tabs";
-    tabs.innerHTML = '<button class="ph-tab" data-tab="clip">Klip</button><button class="ph-tab" data-tab="color">Kolor</button>';
+    tabs.innerHTML = `<button class="ph-tab" data-tab="clip">${tr("Klip")}</button><button class="ph-tab" data-tab="color">${tr("Kolor")}</button>`;
     const paneClip = document.createElement("div");
     paneClip.id = "vi-clip";
     const paneColor = document.createElement("div");
@@ -246,15 +247,15 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
     paneClip.append(
       section(null, hint(() => {
         const c = clip(), m = media();
-        return c && m ? `${fileName(m.path)} · ${c.in.toFixed(2)}–${c.out.toFixed(2)} s źródła` : "";
+        return c && m ? tr`${fileName(m.path)} · ${c.in.toFixed(2)}–${c.out.toFixed(2)} s źródła` : "";
       })),
-      section("Tempo i dźwięk", ...soundControls(id)),
-      section("Dopasowanie do kadru", fit),
-      section("Dźwięk klipu",
-        button("Odłącz dźwięk", "i-unlink", () => onAction("detach", id), "pbtn wide", () => hasAudio() && !clip()?.audioDetached),
-        button("Eksportuj dźwięk", "i-audio-out", () => onAction("exportAudio", id), "pbtn wide", hasAudio),
-        button("Wyślij do Dźwięku", "i-audio", () => onAction("sendAudio", id), "pbtn wide", hasAudio),
-        hint(() => (clip()?.audioDetached ? "Dźwięk jest odłączony – edytujesz go na ścieżce A1." : !hasAudio() ? "Ten klip nie ma dźwięku." : "")),
+      section(tr("Tempo i dźwięk"), ...soundControls(id)),
+      section(tr("Dopasowanie do kadru"), fit),
+      section(tr("Dźwięk klipu"),
+        button(tr("Odłącz dźwięk"), "i-unlink", () => onAction("detach", id), "pbtn wide", () => hasAudio() && !clip()?.audioDetached),
+        button(tr("Eksportuj dźwięk"), "i-audio-out", () => onAction("exportAudio", id), "pbtn wide", hasAudio),
+        button(tr("Wyślij do Dźwięku"), "i-audio", () => onAction("sendAudio", id), "pbtn wide", hasAudio),
+        hint(() => (clip()?.audioDetached ? tr("Dźwięk jest odłączony – edytujesz go na ścieżce A1.") : !hasAudio() ? tr("Ten klip nie ma dźwięku.") : "")),
       ),
     );
 
@@ -275,25 +276,25 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
     syncs.push(() => {
       for (const t of grid.children) t.classList.toggle("active", t.dataset.filter === clip()?.color.filter);
     });
-    const strength = slider({ label: "Siła filtra", min: 0, max: 100, def: 100, fmt: fmtPct, get: col("filterStrength"), set: setCol("filterStrength") });
-    const compare = button("Przytrzymaj, aby zobaczyć oryginał", "i-compare", () => {}, "pbtn wide");
-    compare.title = "Przytrzymaj (lub klawisz \\)";
+    const strength = slider({ label: tr("Siła filtra"), min: 0, max: 100, def: 100, fmt: fmtPct, get: col("filterStrength"), set: setCol("filterStrength") });
+    const compare = button(tr("Przytrzymaj, aby zobaczyć oryginał"), "i-compare", () => {}, "pbtn wide");
+    compare.title = tr("Przytrzymaj (lub klawisz \\)");
     compare.addEventListener("pointerdown", () => onAction("compare", true));
     for (const ev of ["pointerup", "pointerleave", "pointercancel"]) compare.addEventListener(ev, () => onAction("compare", false));
     paneColor.append(
-      section("Światło i kolor", ...rows),
-      section("Filtr", grid, strength),
+      section(tr("Światło i kolor"), ...rows),
+      section(tr("Filtr"), grid, strength),
       section(null,
         compare,
-        button("Skopiuj kolory na wszystkie klipy", "i-check", () => onAction("copyColorAll", id), "pbtn wide", () => getProject().v1.length > 1),
-        button("Resetuj kolory", "i-reset", () => edit((pp) => { const f = M.findItem(pp, id); if (f) f.item.color = { ...M.DEFAULT_COLOR }; }), "pbtn ghost wide", () => !isIdentity(clip()?.color ?? M.DEFAULT_COLOR)),
+        button(tr("Skopiuj kolory na wszystkie klipy"), "i-check", () => onAction("copyColorAll", id), "pbtn wide", () => getProject().v1.length > 1),
+        button(tr("Resetuj kolory"), "i-reset", () => edit((pp) => { const f = M.findItem(pp, id); if (f) f.item.color = { ...M.DEFAULT_COLOR }; }), "pbtn ghost wide", () => !isIdentity(clip()?.color ?? M.DEFAULT_COLOR)),
       ),
     );
     thumbGrid = grid;
     const box = document.createElement("div");
     box.append(tabs, paneClip, paneColor);
     showTab();
-    return { title: "Klip", el: box };
+    return { title: tr("Klip"), el: box };
   }
 
   function transitionPanel(clipId) {
@@ -319,21 +320,21 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
       for (const b of list.children) b.classList.toggle("active", b.dataset.value === clip()?.transition.type);
     });
     const dur = slider({
-      label: "Długość", min: M.TRANS_MIN, max: M.TRANS_MAX, step: 0.1, def: M.TRANS_DEFAULT, fmt: fmtSec,
+      label: tr("Długość"), min: M.TRANS_MIN, max: M.TRANS_MAX, step: 0.1, def: M.TRANS_DEFAULT, fmt: fmtSec,
       get: () => clip()?.transition.duration, set: (p, v) => M.setTransition(p, clipId, clip()?.transition.type ?? "fade", v),
     });
     const box = document.createElement("div");
     box.id = "vi-transition";
     box.append(
-      section("Przejście", list),
+      section(tr("Przejście"), list),
       section(null, dur, hint(() => {
         const c = clip();
-        if (!c || c.transition.type === "none") return "Wybierz rodzaj przejścia między klipami.";
+        if (!c || c.transition.type === "none") return tr("Wybierz rodzaj przejścia między klipami.");
         const l = limit();
-        return c.transition.duration > l + 1e-9 ? `Klipy są krótkie – przejście trwa ${l.toFixed(2)} s (połowa krótszego klipu).` : "";
+        return c.transition.duration > l + 1e-9 ? tr`Klipy są krótkie – przejście trwa ${l.toFixed(2)} s (połowa krótszego klipu).` : "";
       })),
     );
-    return { title: "Przejście", el: box };
+    return { title: tr("Przejście"), el: box };
   }
 
   function audioPanel(id) {
@@ -343,16 +344,16 @@ export function createInspector(root, { getProject, getSelection, edit, onAction
     box.append(
       section(null, hint(() => {
         const it = item(), m = it && M.mediaOf(getProject(), it.media);
-        return m ? `${fileName(m.path)}${it.fromClip ? " · dźwięk odłączony od klipu" : ""}` : "";
+        return m ? `${fileName(m.path)}${it.fromClip ? tr(" · dźwięk odłączony od klipu") : ""}` : "";
       })),
-      section("Dźwięk", ...soundControls(id)),
+      section(tr("Dźwięk"), ...soundControls(id)),
       section(null,
-        button("Eksportuj dźwięk", "i-audio-out", () => onAction("exportAudio", id), "pbtn wide"),
-        button("Wyślij do Dźwięku", "i-audio", () => onAction("sendAudio", id), "pbtn wide"),
-        button("Usuń element", "i-trash", () => onAction("remove", id), "pbtn ghost wide"),
+        button(tr("Eksportuj dźwięk"), "i-audio-out", () => onAction("exportAudio", id), "pbtn wide"),
+        button(tr("Wyślij do Dźwięku"), "i-audio", () => onAction("sendAudio", id), "pbtn wide"),
+        button(tr("Usuń element"), "i-trash", () => onAction("remove", id), "pbtn ghost wide"),
       ),
     );
-    return { title: "Element dźwięku", el: box };
+    return { title: tr("Element dźwięku"), el: box };
   }
 
   /** Panele dodawane przez inne moduły (np. obiekty T1): track → (id, api) → { title, el }. */

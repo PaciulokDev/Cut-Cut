@@ -24,9 +24,11 @@ pub fn locate() -> Result<PathBuf, String> {
             return Ok(p);
         }
     }
-    Err(format!(
+    Err(tr!(
         "Brak programu FFmpeg ({EXE}) obok Cut Cut. Zainstaluj aplikację ponownie \
-         albo uruchom scripts/get-ffmpeg.ps1 przed kompilacją."
+         albo uruchom scripts/get-ffmpeg.ps1 przed kompilacją.",
+        "FFmpeg ({EXE}) is missing next to Cut Cut. Reinstall the app \
+         or run scripts/get-ffmpeg.ps1 before building."
     ))
 }
 
@@ -56,7 +58,7 @@ pub fn run_pipe<S: AsRef<OsStr>>(args: &[S], input: Option<Vec<u8>>) -> Result<V
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("Nie można uruchomić FFmpeg: {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| tr!("Nie można uruchomić FFmpeg: {e}", "Cannot start FFmpeg: {e}"))?;
 
     let writer = match (input, child.stdin.take()) {
         (Some(data), Some(mut stdin)) => Some(std::thread::spawn(move || {
@@ -78,14 +80,14 @@ pub fn run_pipe<S: AsRef<OsStr>>(args: &[S], input: Option<Vec<u8>>) -> Result<V
         .take()
         .expect("stdout")
         .read_to_end(&mut out)
-        .map_err(|e| format!("Błąd odczytu z FFmpeg: {e}"))?;
+        .map_err(|e| tr!("Błąd odczytu z FFmpeg: {e}", "Error reading from FFmpeg: {e}"))?;
     if let Some(w) = writer {
         let _ = w.join();
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     let stderr = reader.join().unwrap_or_default();
     if !status.success() {
-        return Err(format!("FFmpeg zgłosił błąd:\n{}", tail(&stderr)));
+        return Err(tr!("FFmpeg zgłosił błąd:\n{}", "FFmpeg reported an error:\n{}", tail(&stderr)));
     }
     Ok(out)
 }
@@ -99,7 +101,7 @@ pub fn probe(path: &str) -> Result<String, String> {
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|e| format!("Nie można uruchomić FFmpeg: {e}"))?;
+        .map_err(|e| tr!("Nie można uruchomić FFmpeg: {e}", "Cannot start FFmpeg: {e}"))?;
     Ok(String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -152,7 +154,7 @@ pub fn run(
     if let Some(dir) = cwd {
         cmd.current_dir(dir);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("Nie można uruchomić FFmpeg: {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| tr!("Nie można uruchomić FFmpeg: {e}", "Cannot start FFmpeg: {e}"))?;
     let stdout = child.stdout.take().expect("stdout");
     let mut err_pipe = child.stderr.take().expect("stderr");
     let child: Shared = Arc::new(Mutex::new(child));

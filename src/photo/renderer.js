@@ -2,6 +2,7 @@
 // odbywa się w jednym przebiegu shadera – podgląd działa w czasie rzeczywistym,
 // a eksport używa dokładnie tego samego kodu w pełnej rozdzielczości.
 
+import { tr } from "../i18n.js";
 import { toMat3 } from "./geometry.js";
 
 const VS = `#version 300 es
@@ -108,7 +109,7 @@ export class Renderer {
       depth: false,
       stencil: false,
     });
-    if (!gl) throw new Error("WebGL2 jest niedostępny.");
+    if (!gl) throw new Error(tr("WebGL2 jest niedostępny."));
     this.gl = gl;
     this.canvas = canvas;
     this.maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
@@ -204,7 +205,7 @@ export class Renderer {
    */
   read(w, h, u) {
     if (w > this.maxSize || h > this.maxSize) {
-      throw new Error(`Maksymalny rozmiar to ${this.maxSize} px na bok.`);
+      throw new Error(tr`Maksymalny rozmiar to ${this.maxSize} px na bok.`);
     }
     const gl = this.gl;
     const tex = gl.createTexture();
