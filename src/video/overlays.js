@@ -378,6 +378,10 @@ export function createOverlayEditor({ canvas, textarea, getProject, getTime, vie
   }
 
   canvas.addEventListener("pointerdown", (e) => {
+    // Bez domyślnej akcji: przeglądarka przeniosłaby fokus na kliknięte płótno, a pole tekstu
+    // otwarte tym samym kliknięciem straciłoby go i od razu się zamknęło (pusty tekst znika).
+    e.preventDefault();
+    if (document.activeElement !== textarea) document.activeElement?.blur?.();
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {

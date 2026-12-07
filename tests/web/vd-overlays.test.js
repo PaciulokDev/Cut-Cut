@@ -163,3 +163,37 @@ test("w aplikacji: narzędzie, panel Element i usuwanie", async () => {
   eq(a.errors, []);
   a.frame.remove();
 });
+
+test("w aplikacji: klik narzędziem Tekst zostawia pole do pisania", async () => {
+  localStorage.removeItem("cutcut.video.project");
+  const h = defaultHandlers();
+  h.media_probe = ({ path }) => mediaInfo(path, { duration: 6, w: 1920, h: 1080 });
+  const a = await loadApp(h);
+  const [m] = await a.video.addPaths(["C:/a.mp4"]);
+  a.video.activateMedia(m.id);
+  await a.video.seekTo(1);
+  // Najpierw fokus na suwaku panelu – jak po wcześniejszej zmianie ustawień.
+  const vol = a.doc.querySelector("#vd-vol input, #vd-vol");
+  vol?.focus?.();
+  a.doc.querySelector('#vd-tools [data-tool="text"]').click();
+  const cv = a.doc.querySelector(".vd-edit");
+  const r = cv.getBoundingClientRect();
+  const ev = (type) => new a.win.PointerEvent(type, { bubbles: true, cancelable: true, clientX: r.left + 200, clientY: r.top + 100, pointerId: 1, button: 0, buttons: type === "pointerup" ? 0 : 1 });
+  const down = ev("pointerdown");
+  cv.dispatchEvent(down);
+  // Domyślna akcja wciśnięcia myszy w przeglądarce: fokus na kliknięty element (tu – zdjęcie
+  // fokusu z pola tekstowego). Anulowany pointerdown jej nie wykonuje.
+  if (!down.defaultPrevented) a.doc.activeElement?.blur();
+  cv.dispatchEvent(ev("pointerup"));
+  await new Promise((res) => setTimeout(res, 30));
+  const ta = a.doc.querySelector("#vd-text-edit");
+  ok(!ta.hidden, "pole tekstu zniknęło po kliknięciu");
+  eq(a.doc.activeElement, ta, "pole tekstu bez fokusu");
+  eq(a.video.V.p.t1.length, 1, "tekst usunięty od razu po utworzeniu");
+  ta.value = "Wakacje";
+  ta.dispatchEvent(new a.win.Event("input"));
+  ta.dispatchEvent(new a.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  eq(a.video.V.p.t1[0].mark.text, "Wakacje");
+  eq(a.errors, []);
+  a.frame.remove();
+});
