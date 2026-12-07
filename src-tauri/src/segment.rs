@@ -176,9 +176,9 @@ pub fn download_bg_model(app: AppHandle, model: String, on_progress: Channel<Pro
 /// przenosi go na miejsce – przerwane pobieranie nigdy nie zostawi uszkodzonego modelu.
 fn download(spec: &Spec, dest: &Path, mut progress: impl FnMut(u64, u64)) -> Result<(), String> {
     let net = |e: &dyn std::fmt::Display| {
-        format!("Nie udało się pobrać modelu – sprawdź połączenie z internetem. ({e})")
+        tr!("Nie udało się pobrać modelu – sprawdź połączenie z internetem. ({e})", "Could not download the model – check your internet connection. ({e})")
     };
-    let io = |e: std::io::Error| format!("Błąd zapisu modelu: {e}");
+    let io = |e: std::io::Error| tr!("Błąd zapisu modelu: {e}", "Error saving the model: {e}");
 
     fs::create_dir_all(dest.parent().ok_or("Zła ścieżka modelu")?).map_err(io)?;
     let part = dest.with_extension("part");
@@ -214,7 +214,7 @@ fn download(spec: &Spec, dest: &Path, mut progress: impl FnMut(u64, u64)) -> Res
         drop(file);
         let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
         if digest != spec.sha256 {
-            return Err("Pobrany model jest uszkodzony. Spróbuj ponownie.".to_string());
+            return Err(tr!("Pobrany model jest uszkodzony. Spróbuj ponownie.", "The downloaded model is damaged. Please try again."));
         }
         fs::rename(&part, dest).map_err(io)
     })();
@@ -274,7 +274,7 @@ fn unload() {
 
 impl Engine {
     fn load(model: &Path, gpu: bool, keep: Duration) -> Result<Self, String> {
-        let fail = |e: &dyn std::fmt::Display| format!("Nie udało się wczytać modelu: {e}");
+        let fail = |e: &dyn std::fmt::Display| tr!("Nie udało się wczytać modelu: {e}", "Could not load the model: {e}");
         let mut builder = Session::builder(environment()?)
             .map_err(|e| fail(&e))?
             .with_optimization_level(GraphOptimizationLevel::Level3)
@@ -314,7 +314,7 @@ impl Engine {
     }
 
     fn run(&mut self, input: &[f32], iw: u32, ih: u32) -> Result<Vec<f32>, String> {
-        let fail = |e: ort::Error| format!("Błąd modelu: {e}");
+        let fail = |e: ort::Error| tr!("Błąd modelu: {e}", "Model error: {e}");
         let shape = [1usize, 3, ih as usize, iw as usize];
         let tensor = Tensor::from_array((shape, input.to_vec())).map_err(fail)?;
         let outputs = self.session.run(ort::inputs![tensor]).map_err(fail)?;
@@ -449,7 +449,7 @@ pub async fn remove_background(app: AppHandle, request: Request<'_>) -> Result<R
     let bytes = bytes.clone();
     let model = model_path(&app, spec)?;
     if !model.is_file() {
-        return Err("Model AI nie jest pobrany".into());
+        return Err(tr!("Model AI nie jest pobrany", "The AI model has not been downloaded"));
     }
 
     tauri::async_runtime::spawn_blocking(move || {

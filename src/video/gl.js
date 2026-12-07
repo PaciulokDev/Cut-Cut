@@ -7,6 +7,8 @@
 //   LUT po dopasowaniu (lut3d interp=trilinear ↔ tekstura 3D z filtrowaniem LINEAR),
 //   przejścia – funkcje z libavfilter/vf_xfade.c, P = 1 − progress (P = 1 → klip A).
 // Współrzędne pikseli: (0, 0) to lewy górny róg, jak w FFmpeg.
+import { tr } from "../i18n.js";
+
 
 const VS = `#version 300 es
 void main() {
@@ -180,7 +182,7 @@ export function createCompositor(canvas) {
 
   function init() {
     gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
-    if (!gl) throw new Error("Brak WebGL2");
+    if (!gl) throw new Error(tr("Brak WebGL2"));
     progs = { fill: compile(FS_FILL), blur: compile(FS_BLUR), comp: compile(FS_COMP) };
     srcTex = [tex2d(), tex2d()];
     bgTex = [tex2d(), tex2d()];

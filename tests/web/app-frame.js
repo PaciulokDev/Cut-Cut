@@ -13,9 +13,10 @@ export async function waitFor(fn, timeout = 8000, what = "warunek") {
 
 export const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-/** Zwraca okno aplikacji (contentWindow) gotowe do użycia. */
-export async function loadApp({ width = "1400px", height = "860px" } = {}) {
+/** Zwraca okno aplikacji (contentWindow) gotowe do użycia. lang – język interfejsu (testy sprawdzają polskie napisy). */
+export async function loadApp({ width = "1400px", height = "860px", lang = "pl" } = {}) {
   document.querySelectorAll("iframe.app").forEach((f) => f.remove());
+  localStorage.setItem("cutcut.lang", lang);
   const html = await (await fetch("/src/index.html", { cache: "no-store" })).text();
   const inject = '<base href="/src/"><script src="/tests/web/au-mock-tauri.js"></script>';
   const frame = document.createElement("iframe");

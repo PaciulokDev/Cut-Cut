@@ -18,11 +18,11 @@ fn f32_from_le(bytes: &[u8]) -> Vec<f32> {
 
 pub fn audio_load_impl(path: &str) -> Result<Decoded, String> {
     if !std::path::Path::new(path).is_file() {
-        return Err("Plik nie istnieje".into());
+        return Err(tr!("Plik nie istnieje", "The file does not exist"));
     }
     let info = ffmpeg::probe(path)?;
     let (rate, channels) =
-        ffmpeg::parse_audio_stream(&info).ok_or("Plik nie zawiera dźwięku (lub jest uszkodzony)")?;
+        ffmpeg::parse_audio_stream(&info).ok_or_else(|| tr!("Plik nie zawiera dźwięku (lub jest uszkodzony)", "The file contains no audio (or is damaged)"))?;
     let ch = channels.to_string();
     let args = [
         "-hide_banner", "-nostdin", "-loglevel", "error", "-i", path, "-vn", "-map", "0:a:0",

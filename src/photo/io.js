@@ -1,4 +1,6 @@
 // Komunikacja z częścią Rust: wczytywanie, zapis, okna wyboru plików.
+import { tr } from "../i18n.js";
+
 
 const tauri = () => window.__TAURI__;
 export const hasNative = () => !!window.__TAURI__;
@@ -45,8 +47,8 @@ export async function pickImages() {
     multiple: true,
     directory: false,
     filters: [
-      { name: "Obrazy", extensions: OPEN_EXTS },
-      { name: "Wszystkie pliki", extensions: ["*"] },
+      { name: tr("Obrazy"), extensions: OPEN_EXTS },
+      { name: tr("Wszystkie pliki"), extensions: ["*"] },
     ],
   });
   if (!res) return null;
@@ -175,12 +177,12 @@ export async function removeBackground(img, model) {
   });
   const bytes = new Uint8Array(res);
   const n = img.w * img.h;
-  if (bytes.length !== 1 + n * 4) throw new Error("Nieoczekiwany rozmiar wyniku");
+  if (bytes.length !== 1 + n * 4) throw new Error(tr("Nieoczekiwany rozmiar wyniku"));
   return { gpu: bytes[0] === 1, alpha: bytes.subarray(1, 1 + n), rgb: bytes.subarray(1 + n) };
 }
 
 /** Okno pytania Tak/Nie (systemowe w aplikacji, przeglądarkowe w podglądzie). */
-export async function ask(message, title, okLabel = "Tak", cancelLabel = "Anuluj") {
+export async function ask(message, title, okLabel = tr("Tak"), cancelLabel = tr("Anuluj")) {
   const dialog = tauri()?.dialog;
   if (!dialog) return confirm(message);
   return dialog.ask(message, { title, kind: "info", okLabel, cancelLabel });

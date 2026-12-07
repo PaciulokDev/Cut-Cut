@@ -1,5 +1,6 @@
 // Obszar „Dźwięk”: biblioteka nagrań, oś czasu, odtwarzanie, edycja, efekty, nagrywanie, eksport.
 
+import { tr, locale } from "../i18n.js";
 import * as IO from "./io.js";
 import * as T from "./timeline.js";
 import { Player, defaultFx, EQ_BANDS, renderDoc, adoptBuffer, conform } from "./engine.js";
@@ -172,20 +173,20 @@ function renderStrip() {
       name.textContent = it.name;
       const x = document.createElement("button");
       x.className = "strip-close";
-      x.title = "Zamknij";
+      x.title = tr("Zamknij");
       x.innerHTML = '<svg class="ico"><use href="#i-close"/></svg>';
       x.addEventListener("click", (e) => { e.stopPropagation(); closeItem(it); });
       b.append(it.thumb, name, x);
       if (isDirty(it)) {
         const d = document.createElement("span");
         d.className = "au-strip-dirty";
-        d.title = "Niezapisane zmiany";
+        d.title = tr("Niezapisane zmiany");
         b.append(d);
       }
       if (it.origin?.kind === "video") {
         const v = document.createElement("span");
         v.className = "au-strip-badge";
-        v.textContent = "z filmu";
+        v.textContent = tr("z filmu");
         b.append(v);
       }
       b.addEventListener("click", () => activateItem(it));
@@ -224,8 +225,8 @@ async function closeItem(it, force = false) {
   if (S.busy || rec.active) return false;
   if (!force && isDirty(it)) {
     const ok = await IO.ask(
-      `„${it.name}” ma zmiany, które nie zostały wyeksportowane. Zamknąć mimo to?`,
-      "Zamknąć nagranie?", "Zamknij", "Anuluj",
+      tr`„${it.name}” ma zmiany, które nie zostały wyeksportowane. Zamknąć mimo to?`,
+      tr("Zamknąć nagranie?"), tr("Zamknij"), tr("Anuluj"),
     );
     if (!ok) return false;
   }
@@ -269,7 +270,7 @@ function setBusy(text) {
 }
 
 async function openDialog() {
-  if (!IO.hasNative()) return app.toast("Otwieranie plików działa w aplikacji Cut Cut.", "error");
+  if (!IO.hasNative()) return app.toast(tr("Otwieranie plików działa w aplikacji Cut Cut."), "error");
   if (S.busy || rec.active) return;
   const picked = await IO.pickAudio();
   if (picked?.length) openPaths(picked);
@@ -286,7 +287,7 @@ async function openPaths(paths, { origin = null, title = null } = {}) {
       const path = paths[i];
       const existing = !origin && lib.items.find((it) => it.path === path);
       if (existing) { last = existing; continue; }
-      setBusy(paths.length > 1 ? `Wczytywanie ${i + 1} z ${paths.length}…` : "Wczytywanie…");
+      setBusy(paths.length > 1 ? tr`Wczytywanie ${i + 1} z ${paths.length}…` : tr("Wczytywanie…"));
       try {
         const buffer = await IO.loadAudio(path);
         const it = newItem({ name: title ?? IO.fileName(path), path: origin ? null : path, buffer, origin });
@@ -301,7 +302,7 @@ async function openPaths(paths, { origin = null, title = null } = {}) {
     setBusy(false);
   }
   if (last) activateItem(last);
-  if (failed.length) app.toast(`Nie udało się otworzyć: ${failed.join(" · ")}`, "error");
+  if (failed.length) app.toast(tr`Nie udało się otworzyć: ${failed.join(" · ")}`, "error");
   return last;
 }
 
@@ -313,7 +314,7 @@ function newProject() {
 
 function createProject() {
   app.activate("audio");
-  const it = newItem({ name: `Nowy projekt ${++lib.projects}` });
+  const it = newItem({ name: tr`Nowy projekt ${++lib.projects}` });
   lib.items.push(it);
   activateItem(it);
   return it;
@@ -340,7 +341,7 @@ player.onstate((state) => {
   const it = cur();
   const playing = state === "play";
   el.play.innerHTML = `<svg class="ico"><use href="#i-au-${playing ? "pause" : "play"}"/></svg>`;
-  el.play.title = playing ? "Pauza (Spacja)" : "Odtwórz (Spacja)";
+  el.play.title = playing ? tr("Pauza (Spacja)") : tr("Odtwórz (Spacja)");
   if (playing && !rafId) rafId = requestAnimationFrame(tick);
   if (!playing) {
     dn.previewing = false;
@@ -469,20 +470,20 @@ let normMode = "peak";
 async function normalize() {
   const it = cur();
   if (!it || !lengthOf(it) || S.busy || rec.active) return;
-  setBusy("Mierzenie głośności…");
+  setBusy(tr("Mierzenie głośności…"));
   try {
     // Pomiar wyniku z efektami, ale bez obecnego suwaka głośności.
     const probe = { ...it, fx: { ...structuredClone(it.fx), volume: 0 } };
     const buf = await renderDoc(probe);
     const chs = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
     const db = normalizeDb(chs, it.rate, normMode);
-    if (db == null) return app.toast("Nagranie jest ciche – nie ma czego normalizować.");
+    if (db == null) return app.toast(tr("Nagranie jest ciche – nie ma czego normalizować."));
     const v = clamp(Math.round(db * 10) / 10, -24, 24);
-    if (v !== Math.round(db * 10) / 10) app.toast(`Potrzebne ${db.toFixed(1)} dB – ustawiono granicę suwaka (${v > 0 ? "+" : ""}${v} dB).`);
+    if (v !== Math.round(db * 10) / 10) app.toast(tr`Potrzebne ${db.toFixed(1)} dB – ustawiono granicę suwaka (${v > 0 ? "+" : ""}${v} dB).`);
     change((x) => (x.fx.volume = v));
   } catch (err) {
     console.error(err);
-    app.toast(`Nie udało się zmierzyć głośności: ${err?.message ?? err}`, "error");
+    app.toast(tr`Nie udało się zmierzyć głośności: ${err?.message ?? err}`, "error");
   } finally {
     setBusy(false);
   }
@@ -554,14 +555,14 @@ async function previewDenoise() {
   const from = clamp(it.cursor - Math.round(win / 2), 0, Math.max(0, len - win));
   const to = Math.min(len, from + win);
   if (dn.preview?.key !== previewKey(it)) {
-    setBusy("Odszumianie fragmentu…");
+    setBusy(tr("Odszumianie fragmentu…"));
     try {
       const r = await runDenoise(it, from, to);
       dn.preview = { key: previewKey(it), from, before: r.before, after: r.after };
       dn.ab = "after";
     } catch (err) {
       console.error(err);
-      return app.toast(`Nie udało się odszumić: ${err?.message ?? err}`, "error");
+      return app.toast(tr`Nie udało się odszumić: ${err?.message ?? err}`, "error");
     } finally {
       setBusy(false);
     }
@@ -581,7 +582,7 @@ async function applyDenoise() {
   const it = cur();
   if (!enabled()) return;
   stopPlayback(false);
-  setBusy("Usuwanie szumu z całego nagrania…");
+  setBusy(tr("Usuwanie szumu z całego nagrania…"));
   try {
     const len = lengthOf(it);
     const r = await runDenoise(it, 0, len);
@@ -592,10 +593,10 @@ async function applyDenoise() {
       x.segments = [{ src, start: 0, end: chs[0].length, gain: 1 }];
     });
     dn.preview = null;
-    app.toast("Szum usunięty. Ctrl+Z cofa zmianę.");
+    app.toast(tr("Szum usunięty. Ctrl+Z cofa zmianę."));
   } catch (err) {
     console.error(err);
-    app.toast(`Nie udało się odszumić: ${err?.message ?? err}`, "error");
+    app.toast(tr`Nie udało się odszumić: ${err?.message ?? err}`, "error");
   } finally {
     setBusy(false);
   }
@@ -604,7 +605,7 @@ async function applyDenoise() {
 function buildDenoiseSection() {
   const row = document.createElement("div");
   row.className = "srow";
-  row.innerHTML = `<div class="srow-top"><span>Siła</span><span class="srow-val"></span></div>
+  row.innerHTML = `<div class="srow-top"><span>${tr("Siła")}</span><span class="srow-val"></span></div>
     <input type="range" id="au-dn-strength" min="6" max="30" step="1">`;
   const input = row.querySelector("input");
   const val = row.querySelector(".srow-val");
@@ -620,16 +621,16 @@ function buildDenoiseSection() {
 
   const learn = document.createElement("label");
   learn.className = "au-check";
-  learn.innerHTML = '<input type="checkbox" id="au-dn-learn"><span>Naucz się szumu z zaznaczenia</span>';
+  learn.innerHTML = `<input type="checkbox" id="au-dn-learn"><span>${tr("Naucz się szumu z zaznaczenia")}</span>`;
   const box = learn.querySelector("input");
   box.addEventListener("change", () => {
     dn.learn = box.checked;
     syncControls();
   });
 
-  const previewBtn = pbtn("Odsłuchaj", previewDenoise, "pbtn");
+  const previewBtn = pbtn(tr("Odsłuchaj"), previewDenoise, "pbtn");
   previewBtn.id = "au-dn-preview";
-  const applyBtn = pbtn("Zastosuj", applyDenoise, "pbtn primary");
+  const applyBtn = pbtn(tr("Zastosuj"), applyDenoise, "pbtn primary");
   applyBtn.id = "au-dn-apply";
   const actions = document.createElement("div");
   actions.className = "btn-row";
@@ -642,12 +643,12 @@ function buildDenoiseSection() {
     c.className = "chip";
     c.id = id;
     c.textContent = label;
-    c.title = which === "after" ? "Odsłuch po usunięciu szumu" : "Odsłuch oryginału";
+    c.title = which === "after" ? tr("Odsłuch po usunięciu szumu") : tr("Odsłuch oryginału");
     c.addEventListener("click", () => setAB(which));
     return c;
   };
-  const before = mk("au-dn-before", "Przed", "before");
-  const after = mk("au-dn-after", "Po", "after");
+  const before = mk("au-dn-before", tr("Przed"), "before");
+  const after = mk("au-dn-after", tr("Po"), "after");
   ab.append(before, after);
 
   const tip = hint("");
@@ -662,17 +663,17 @@ function buildDenoiseSection() {
     box.checked = dn.learn && canLearn;
     learn.classList.toggle("disabled", !canLearn);
     previewBtn.disabled = applyBtn.disabled = !on;
-    previewBtn.querySelector("span").textContent = dn.previewing ? "Zatrzymaj odsłuch" : "Odsłuchaj";
+    previewBtn.querySelector("span").textContent = dn.previewing ? tr("Zatrzymaj odsłuch") : tr("Odsłuchaj");
     previewBtn.classList.toggle("au-active", dn.previewing);
     const ready = !!dn.preview && it && dn.preview.key === previewKey(it);
     before.disabled = after.disabled = !ready;
     before.classList.toggle("active", ready && dn.ab === "before");
     after.classList.toggle("active", ready && dn.ab === "after");
     tip.textContent = canLearn
-      ? "Najlepiej zaznacz kawałek samej ciszy (sam szum) i włącz naukę z zaznaczenia."
-      : "Bez zaznaczenia poziom szumu jest mierzony w przerwach między słowami. Odsłuch obejmuje 8 s wokół kursora.";
+      ? tr("Najlepiej zaznacz kawałek samej ciszy (sam szum) i włącz naukę z zaznaczenia.")
+      : tr("Bez zaznaczenia poziom szumu jest mierzony w przerwach między słowami. Odsłuch obejmuje 8 s wokół kursora.");
   });
-  return section("Usuwanie szumu", row, learn, actions, ab, tip);
+  return section(tr("Usuwanie szumu"), row, learn, actions, ab, tip);
 }
 
 /* ============================== Panel efektów ============================== */
@@ -710,7 +711,7 @@ const enabled = () => !!cur() && lengthOf(cur()) > 0 && !S.busy && !rec.active;
 function sliderRow({ label, min, max, step, def, get, set, fmt }) {
   const row = document.createElement("div");
   row.className = "srow";
-  row.title = "Dwuklik – przywróć domyślne";
+  row.title = tr("Dwuklik – przywróć domyślne");
   row.innerHTML = `<div class="srow-top"><span>${label}</span><span class="srow-val"></span></div>
     <input type="range" min="${min}" max="${max}" step="${step}">`;
   const input = row.querySelector("input");
@@ -765,14 +766,14 @@ const fmtSec = (v) => `${v.toFixed(1)} s`;
 function buildPanel() {
   // Głośność
   const vol = sliderRow({
-    label: "Całość", min: -24, max: 24, step: 0.1, def: 0, fmt: fmtDb,
+    label: tr("Całość"), min: -24, max: 24, step: 0.1, def: 0, fmt: fmtDb,
     get: (it) => it.fx.volume, set: (it, v) => (it.fx.volume = v),
   });
   const modes = document.createElement("div");
   modes.className = "chips seg";
   for (const [id, label, title] of [
-    ["peak", "Szczyt −1 dB", "Najgłośniejsze miejsce na −1 dBFS"],
-    ["lufs", "Mowa −16 LUFS", "Średnia głośność jak w podcastach (szczyt nie przekroczy −1 dBFS)"],
+    ["peak", tr("Szczyt −1 dB"), tr("Najgłośniejsze miejsce na −1 dBFS")],
+    ["lufs", tr("Mowa −16 LUFS"), tr("Średnia głośność jak w podcastach (szczyt nie przekroczy −1 dBFS)")],
   ]) {
     const c = document.createElement("button");
     c.className = "chip";
@@ -782,9 +783,9 @@ function buildPanel() {
     controls.push(() => c.classList.toggle("active", normMode === id));
     modes.append(c);
   }
-  const normBtn = pbtn("Normalizuj", normalize, "pbtn wide");
-  const quieter = pbtn("Ciszej −3 dB", () => nudgeGain(-3));
-  const louder = pbtn("Głośniej +3 dB", () => nudgeGain(3));
+  const normBtn = pbtn(tr("Normalizuj"), normalize, "pbtn wide");
+  const quieter = pbtn(tr("Ciszej −3 dB"), () => nudgeGain(-3));
+  const louder = pbtn(tr("Głośniej +3 dB"), () => nudgeGain(3));
   const nudgeRow = document.createElement("div");
   nudgeRow.className = "btn-row";
   nudgeRow.append(quieter, louder);
@@ -793,8 +794,8 @@ function buildPanel() {
     const on = enabled();
     [normBtn, quieter, louder].forEach((b) => (b.disabled = !on));
     nudgeHint.textContent = cur()?.sel
-      ? "Zmienia głośność tylko zaznaczonego fragmentu."
-      : "Zaznacz fragment na fali, aby zmienić tylko jego głośność.";
+      ? tr("Zmienia głośność tylko zaznaczonego fragmentu.")
+      : tr("Zaznacz fragment na fali, aby zmienić tylko jego głośność.");
   });
 
   // Korektor
@@ -805,7 +806,7 @@ function buildPanel() {
       get: (it) => it.fx.eq[b.key], set: (it, v) => (it.fx.eq[b.key] = v),
     }),
   );
-  const eqReset = pbtn("Wyzeruj korektor", () => {
+  const eqReset = pbtn(tr("Wyzeruj korektor"), () => {
     if (!enabled()) return;
     change((x) => (x.fx.eq = { bass: 0, mid: 0, treble: 0 }));
   }, "pbtn ghost wide");
@@ -813,19 +814,19 @@ function buildPanel() {
 
   // Przejścia
   const fadeIn = sliderRow({
-    label: "Pojawianie się (fade in)", min: 0, max: 10, step: 0.1, def: 0, fmt: fmtSec,
+    label: tr("Pojawianie się (fade in)"), min: 0, max: 10, step: 0.1, def: 0, fmt: fmtSec,
     get: (it) => it.fx.fadeIn, set: (it, v) => (it.fx.fadeIn = v),
   });
   const fadeOut = sliderRow({
-    label: "Wyciszanie (fade out)", min: 0, max: 10, step: 0.1, def: 0, fmt: fmtSec,
+    label: tr("Wyciszanie (fade out)"), min: 0, max: 10, step: 0.1, def: 0, fmt: fmtSec,
     get: (it) => it.fx.fadeOut, set: (it, v) => (it.fx.fadeOut = v),
   });
 
   el.fx.append(
-    section("Głośność", vol, modes, normBtn, nudgeRow, nudgeHint),
-    section("Korektor", ...eqRows, eqReset,
-      hint("Zmiany słychać od razu podczas odtwarzania. Przytrzymaj \\ albo przycisk porównania, aby usłyszeć oryginał.")),
-    section("Przejścia", fadeIn, fadeOut, hint("Możesz też przeciągać białe uchwyty w górnych rogach fali.")),
+    section(tr("Głośność"), vol, modes, normBtn, nudgeRow, nudgeHint),
+    section(tr("Korektor"), ...eqRows, eqReset,
+      hint(tr("Zmiany słychać od razu podczas odtwarzania. Przytrzymaj \\ albo przycisk porównania, aby usłyszeć oryginał."))),
+    section(tr("Przejścia"), fadeIn, fadeOut, hint(tr("Możesz też przeciągać białe uchwyty w górnych rogach fali."))),
     buildDenoiseSection(),
   );
 }
@@ -842,7 +843,7 @@ function updateTransport() {
   }
   if (!player.playing) el.time.textContent = fmtTime(it.cursor / it.rate);
   el.total.textContent = fmtTime(lengthOf(it) / it.rate);
-  el.sel.textContent = it.sel ? `Zaznaczenie: ${fmtTime((it.sel[1] - it.sel[0]) / it.rate)}` : "";
+  el.sel.textContent = it.sel ? tr`Zaznaczenie: ${fmtTime((it.sel[1] - it.sel[0]) / it.rate)}` : "";
   el.zoomFit.classList.toggle("active", it.view.fitted);
 }
 
@@ -865,7 +866,7 @@ function updateChrome() {
   el.returnBtn.hidden = it?.origin?.kind !== "video";
   // Z filmu głównym przyciskiem jest „Wróć do filmu”, zwykły eksport schodzi na drugi plan.
   el.exportBtn.classList.toggle("primary", el.returnBtn.hidden);
-  el.info.textContent = has ? `${it.name} · ${(it.rate / 1000).toLocaleString("pl-PL")} kHz · ${it.channels === 1 ? "mono" : "stereo"}` : "";
+  el.info.textContent = has ? `${it.name} · ${(it.rate / 1000).toLocaleString(locale)} kHz · ${it.channels === 1 ? "mono" : "stereo"}` : "";
   el.info.title = it?.path ?? "";
   updateTransport();
 }
@@ -882,8 +883,8 @@ const ex = {
   rates: $("#au-ex-rates"),
   note: $("#au-ex-note"),
 };
-const CHANNEL_OPTS = [{ v: 0, label: "Bez zmian" }, { v: 1, label: "Mono" }];
-const RATE_OPTS = [{ v: 0, label: "Bez zmian" }, { v: 44100, label: "44,1 kHz" }, { v: 48000, label: "48 kHz" }];
+const CHANNEL_OPTS = [{ v: 0, label: tr("Bez zmian") }, { v: 1, label: "Mono" }];
+const RATE_OPTS = [{ v: 0, label: tr("Bez zmian") }, { v: 44100, label: tr("44,1 kHz") }, { v: 48000, label: "48 kHz" }];
 // Ustawienia okna – pamiętane do końca sesji. `q` – jakość wybrana osobno dla każdego formatu.
 const exState = { fmt: "wav", q: {}, channels: 0, rate: 0 };
 
@@ -908,14 +909,14 @@ function renderExport() {
   const opts = f.depths?.map((d) => ({ v: d, label: `${d} bit` })) ?? f.rates?.map((r) => ({ v: r, label: `${r} kb/s` }));
   ex.qField.hidden = !opts;
   if (opts) {
-    ex.qLabel.textContent = f.depths ? "Głębia bitowa" : "Jakość";
+    ex.qLabel.textContent = f.depths ? tr("Głębia bitowa") : tr("Jakość");
     fillChips(ex.quality, opts, qualityOf(f), (v) => (exState.q[f.id] = v));
   }
   fillChips(ex.channels, CHANNEL_OPTS, exState.channels, (v) => (exState.channels = v));
   // Opus koduje zawsze w 48 kHz – wybór częstotliwości nie ma tam znaczenia.
   ex.rates.closest(".field").hidden = f.id === "opus";
   fillChips(ex.rates, RATE_OPTS, exState.rate, (v) => (exState.rate = v));
-  ex.note.textContent = f.note ?? (f.lossless ? "Bez utraty jakości." : "");
+  ex.note.textContent = f.note ?? (f.lossless ? tr("Bez utraty jakości.") : "");
 }
 
 /** Identyfikator formatu dla Rust (WAV rozróżnia głębię bitową). */
@@ -924,7 +925,7 @@ const formatId = (f) => (f.id === "wav" ? `wav${qualityOf(f)}` : f.id);
 function openExport() {
   const it = cur();
   if (!it || !lengthOf(it) || S.busy || rec.active) return;
-  if (!IO.hasNative()) return app.toast("Eksport działa w aplikacji Cut Cut.", "error");
+  if (!IO.hasNative()) return app.toast(tr("Eksport działa w aplikacji Cut Cut."), "error");
   if (player.playing) stopPlayback(false);
   renderExport();
   ex.dlg.showModal();
@@ -932,7 +933,7 @@ function openExport() {
 
 /** Renderuje oś czasu z efektami i zapisuje do pliku. Zwraca true po udanym zapisie. */
 async function writeItem(it, path, opts) {
-  setBusy("Eksportowanie…");
+  setBusy(tr("Eksportowanie…"));
   try {
     const buf = await renderDoc(it);
     const chs = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
@@ -942,7 +943,7 @@ async function writeItem(it, path, opts) {
     return true;
   } catch (err) {
     console.error(err);
-    app.toast(`Nie udało się zapisać: ${err?.message ?? err}`, "error");
+    app.toast(tr`Nie udało się zapisać: ${err?.message ?? err}`, "error");
     return false;
   } finally {
     setBusy(false);
@@ -963,7 +964,7 @@ async function submitExport() {
     outRate: f.id === "opus" ? 0 : exState.rate,
     outChannels: exState.channels,
   });
-  if (ok) app.toast(`Zapisano: ${IO.fileName(path)}`);
+  if (ok) app.toast(tr`Zapisano: ${IO.fileName(path)}`);
 }
 
 /** „Wróć do filmu”: wynik jako WAV 24 bit (ta sama częstotliwość i kanały) w pliku tymczasowym. */
@@ -975,7 +976,7 @@ async function returnToVideo() {
   try {
     path = await IO.tempPath(`dzwiek-${Date.now()}-${it.id}.wav`);
   } catch (err) {
-    return app.toast(`Nie udało się przygotować pliku: ${err?.message ?? err}`, "error");
+    return app.toast(tr`Nie udało się przygotować pliku: ${err?.message ?? err}`, "error");
   }
   if (!(await writeItem(it, path, { format: "wav24" }))) return;
   const { resolve } = it.origin;
@@ -1017,12 +1018,15 @@ const recEl = {
   pause: $("#au-rec-pause"),
 };
 
-function showRecBar(text) {
+/** state: "connecting" | "recording" | "paused" */
+function showRecBar(state) {
+  const paused = state === "paused";
   recEl.bar.hidden = false;
-  recEl.bar.classList.toggle("paused", text !== "Nagrywanie");
-  recEl.state.textContent = text;
-  recEl.pause.querySelector("span").textContent = text === "Pauza" ? "Wznów" : "Pauza";
-  recEl.pause.querySelector("use").setAttribute("href", text === "Pauza" ? "#i-au-record" : "#i-au-pause");
+  recEl.bar.classList.toggle("paused", state !== "recording");
+  recEl.state.textContent =
+    state === "connecting" ? tr("Łączenie z mikrofonem…") : paused ? tr("Pauza") : tr("Nagrywanie");
+  recEl.pause.querySelector("span").textContent = paused ? tr("Wznów") : tr("Pauza");
+  recEl.pause.querySelector("use").setAttribute("href", paused ? "#i-au-record" : "#i-au-pause");
   recEl.pause.disabled = !rec.recorder;
   $("#au-rec-stop").disabled = !rec.recorder;
 }
@@ -1043,7 +1047,7 @@ async function startRecording() {
   if (S.busy || rec.active) return;
   stopPlayback(false);
   rec.active = true;
-  showRecBar("Łączenie z mikrofonem…");
+  showRecBar("connecting");
   updateChrome();
   const r = new Recorder();
   try {
@@ -1082,7 +1086,7 @@ async function startRecording() {
     recEl.time.textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${(t % 60).toFixed(1).padStart(4, "0")}`;
   }, 100);
   recEl.time.textContent = "00:00.0";
-  showRecBar("Nagrywanie");
+  showRecBar("recording");
   fillMics(r);
   updateChrome();
 }
@@ -1092,7 +1096,7 @@ function toggleRecPause() {
   if (!r) return;
   if (r.state === "recording") r.pause();
   else r.resume();
-  showRecBar(r.state === "paused" ? "Pauza" : "Nagrywanie");
+  showRecBar(r.state === "paused" ? "paused" : "recording");
 }
 
 /** Kończy nagrywanie. keep = false – ujęcie jest odrzucane. */
@@ -1111,7 +1115,7 @@ async function finishRecording(keep = true) {
     afterChange(it, false);
     return;
   }
-  setBusy("Wstawianie nagrania…");
+  setBusy(tr("Wstawianie nagrania…"));
   try {
     let chs;
     if (!it.sources.length) {
@@ -1131,7 +1135,7 @@ async function finishRecording(keep = true) {
     });
   } catch (err) {
     console.error(err);
-    app.toast(`Nie udało się wstawić nagrania: ${err?.message ?? err}`, "error");
+    app.toast(tr`Nie udało się wstawić nagrania: ${err?.message ?? err}`, "error");
   } finally {
     setBusy(false);
   }
@@ -1143,7 +1147,7 @@ $("#au-rec-stop").addEventListener("click", () => finishRecording(true));
 $("#au-rec-cancel").addEventListener("click", () => finishRecording(false));
 recEl.mic.addEventListener("change", () => {
   rec.deviceId = recEl.mic.value;
-  if (rec.recorder) app.toast("Wybrany mikrofon zadziała od następnego nagrania.");
+  if (rec.recorder) app.toast(tr("Wybrany mikrofon zadziała od następnego nagrania."));
 });
 
 /* ============================== Zdarzenia ============================== */
@@ -1227,14 +1231,18 @@ document.addEventListener("workspacechange", (e) => {
 });
 
 // Zamknięcie okna: nagrania z mikrofonu istnieją tylko w pamięci, więc pytamy o każde niewyeksportowane.
-app.onBeforeClose?.(async () => {
+// reason "reload" – zmiana języka wczytuje okno ponownie, więc nagrania też by przepadły.
+app.onBeforeClose?.(async (reason) => {
   const dirty = lib.items.filter(isDirty);
   if (!rec.active && !dirty.length) return true;
-  const names = dirty.slice(0, 3).map((it) => `„${it.name}”`).join(", ") + (dirty.length > 3 ? ` i ${dirty.length - 3} inne` : "");
+  const names = dirty.slice(0, 3).map((it) => tr`„${it.name}”`).join(", ") + (dirty.length > 3 ? tr` i ${dirty.length - 3} inne` : "");
   const what = rec.active
-    ? "Trwa nagrywanie – zamknięcie je przerwie i nagranie przepadnie."
-    : `Niewyeksportowane zmiany: ${names}. Po zamknięciu przepadną.`;
-  return IO.ask(`${what} Zamknąć Cut Cut?`, "Zamknąć Cut Cut?", "Zamknij", "Anuluj");
+    ? tr("Trwa nagrywanie – zamknięcie je przerwie i nagranie przepadnie.")
+    : tr`Niewyeksportowane zmiany: ${names}. Po zamknięciu przepadną.`;
+  if (reason === "reload") {
+    return IO.ask(tr`${what} Zmienić język mimo to?`, tr("Zmiana języka"), tr("Zmień"), tr("Anuluj"));
+  }
+  return IO.ask(tr`${what} Zamknąć Cut Cut?`, tr("Zamknąć Cut Cut?"), tr("Zamknij"), tr("Anuluj"));
 });
 
 /* ============================== API dla innych obszarów ============================== */

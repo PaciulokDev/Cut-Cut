@@ -6,26 +6,27 @@
 //   ekran    – piksele widoku; `toScreen` = base → ekran.
 // W Wideo base = straight, więc `B` to macierz jednostkowa.
 
+import { tr } from "../i18n.js";
 import * as G from "./geometry.js";
 import { textBox } from "./ink.js";
 
 export const INK_KINDS = [
-  { id: "pen", label: "Pisak", icon: "i-pen", min: 1, max: 40, def: 6, c: "#ff3b30",
-    hint: "Rysuj, przytrzymując lewy przycisk myszy." },
-  { id: "marker", label: "Zakreślacz", icon: "i-marker", min: 6, max: 120, def: 28, c: "#ffd60a",
-    hint: "Półprzezroczysty – do podkreślania i wyróżniania." },
-  { id: "line", label: "Linia", icon: "i-line", min: 1, max: 40, def: 5, c: "#ff3b30",
-    hint: "Przeciągnij od początku do końca. Shift – kąt co 45°." },
-  { id: "arrow", label: "Strzałka", icon: "i-arrow", min: 1, max: 40, def: 6, c: "#ff3b30",
-    hint: "Przeciągnij w stronę, którą ma wskazywać grot. Shift – kąt co 45°." },
-  { id: "rect", label: "Prostokąt", icon: "i-rect", min: 1, max: 40, def: 5, c: "#ff3b30",
-    hint: "Przeciągnij po przekątnej. Shift – kwadrat." },
-  { id: "ellipse", label: "Elipsa", icon: "i-ellipse", min: 1, max: 40, def: 5, c: "#ff3b30",
-    hint: "Przeciągnij po przekątnej. Shift – koło." },
-  { id: "text", label: "Tekst", icon: "i-text", min: 10, max: 160, def: 40, c: "#ffffff",
-    hint: "Kliknij zdjęcie i pisz. Enter – gotowe, Shift+Enter – nowa linia. Przeciągnij tekst, aby go przesunąć; kliknij, aby poprawić." },
-  { id: "eraser", label: "Gumka", icon: "i-eraser", min: 8, max: 120, def: 30,
-    hint: "Usuwa w całości pociągnięcia, kształty i teksty, których dotknie." },
+  { id: "pen", label: tr("Pisak"), icon: "i-pen", min: 1, max: 40, def: 6, c: "#ff3b30",
+    hint: tr("Rysuj, przytrzymując lewy przycisk myszy.") },
+  { id: "marker", label: tr("Zakreślacz"), icon: "i-marker", min: 6, max: 120, def: 28, c: "#ffd60a",
+    hint: tr("Półprzezroczysty – do podkreślania i wyróżniania.") },
+  { id: "line", label: tr("Linia"), icon: "i-line", min: 1, max: 40, def: 5, c: "#ff3b30",
+    hint: tr("Przeciągnij od początku do końca. Shift – kąt co 45°.") },
+  { id: "arrow", label: tr("Strzałka"), icon: "i-arrow", min: 1, max: 40, def: 6, c: "#ff3b30",
+    hint: tr("Przeciągnij w stronę, którą ma wskazywać grot. Shift – kąt co 45°.") },
+  { id: "rect", label: tr("Prostokąt"), icon: "i-rect", min: 1, max: 40, def: 5, c: "#ff3b30",
+    hint: tr("Przeciągnij po przekątnej. Shift – kwadrat.") },
+  { id: "ellipse", label: tr("Elipsa"), icon: "i-ellipse", min: 1, max: 40, def: 5, c: "#ff3b30",
+    hint: tr("Przeciągnij po przekątnej. Shift – koło.") },
+  { id: "text", label: tr("Tekst"), icon: "i-text", min: 10, max: 160, def: 40, c: "#ffffff",
+    hint: tr("Kliknij zdjęcie i pisz. Enter – gotowe, Shift+Enter – nowa linia. Przeciągnij tekst, aby go przesunąć; kliknij, aby poprawić.") },
+  { id: "eraser", label: tr("Gumka"), icon: "i-eraser", min: 8, max: 120, def: 30,
+    hint: tr("Usuwa w całości pociągnięcia, kształty i teksty, których dotknie.") },
 ];
 export const SWATCHES = ["#ffffff", "#111111", "#ff3b30", "#ff9500", "#ffd60a", "#34c759", "#0a84ff", "#bf5af2"];
 export const kindDef = (id) => INK_KINDS.find((k) => k.id === id);

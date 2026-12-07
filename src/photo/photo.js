@@ -1,5 +1,6 @@
 // Obszar roboczy „Zdjęcia” – kontroler: stan, historia, widok, narzędzia, panele, eksport.
 
+import { tr } from "../i18n.js";
 import * as G from "./geometry.js";
 import { FILTERS, getFilter } from "./filters.js";
 import { Renderer } from "./renderer.js";
@@ -16,16 +17,16 @@ const app = window.CutCut;
 /* ============================== Definicje ============================== */
 
 const ADJUSTMENTS = [
-  { key: "bright", label: "Jasność", min: -100, max: 100, def: 0 },
-  { key: "contrast", label: "Kontrast", min: -100, max: 100, def: 0 },
+  { key: "bright", label: tr("Jasność"), min: -100, max: 100, def: 0 },
+  { key: "contrast", label: tr("Kontrast"), min: -100, max: 100, def: 0 },
   { key: "gamma", label: "Gamma", min: 20, max: 300, def: 100, fmt: (v) => (v / 100).toFixed(2) },
-  { key: "sat", label: "Nasycenie", min: -100, max: 100, def: 0 },
-  { key: "sharp", label: "Ostrość", min: 0, max: 100, def: 0 },
+  { key: "sat", label: tr("Nasycenie"), min: -100, max: 100, def: 0 },
+  { key: "sharp", label: tr("Ostrość"), min: 0, max: 100, def: 0 },
 ];
 
 const RATIOS = [
-  { id: "free", label: "Dowolne" },
-  { id: "orig", label: "Oryginalne" },
+  { id: "free", label: tr("Dowolne") },
+  { id: "orig", label: tr("Oryginalne") },
   ...["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "4:5", "5:4", "21:9"].map((id) => {
     const [a, b] = id.split(":").map(Number);
     return { id, label: id, r: a / b };
@@ -33,12 +34,12 @@ const RATIOS = [
 ];
 
 const SOCIAL = [
-  { id: "ig-square", group: "Instagram", label: "Post kwadratowy", w: 1080, h: 1080 },
-  { id: "ig-portrait", group: "Instagram", label: "Post pionowy", w: 1080, h: 1350 },
-  { id: "story", group: "Instagram", label: "Relacja / Reels", w: 1080, h: 1920 },
+  { id: "ig-square", group: "Instagram", label: tr("Post kwadratowy"), w: 1080, h: 1080 },
+  { id: "ig-portrait", group: "Instagram", label: tr("Post pionowy"), w: 1080, h: 1350 },
+  { id: "story", group: "Instagram", label: tr("Relacja / Reels"), w: 1080, h: 1920 },
   { id: "fb-post", group: "Facebook", label: "Post", w: 1200, h: 630 },
   { id: "x-post", group: "X", label: "Post", w: 1600, h: 900 },
-  { id: "yt-thumb", group: "YouTube", label: "Miniatura", w: 1280, h: 720 },
+  { id: "yt-thumb", group: "YouTube", label: tr("Miniatura"), w: 1280, h: 720 },
 ];
 
 const defaultParams = () => ({
@@ -536,7 +537,7 @@ function addDab(x, y) {
 
 async function finishHeal() {
   const dabs = S.stroke.dabs;
-  setBusy("Korygowanie…");
+  setBusy(tr("Korygowanie…"));
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   try {
     const result = healStroke(S.img, dabs);
@@ -547,7 +548,7 @@ async function finishHeal() {
     }
   } catch (err) {
     console.error(err);
-    app.toast(`Błąd korekty: ${err.message ?? err}`, "error");
+    app.toast(tr`Błąd korekty: ${err.message ?? err}`, "error");
   } finally {
     S.stroke = null;
     setBusy(false);
@@ -938,9 +939,9 @@ const hasTransparency = (img) => {
 };
 
 const BG_MODES = [
-  { id: "people", label: "Ludzie", desc: "Portrety i sylwetki – najlepiej radzi sobie z włosami. Szybki." },
-  { id: "objects", label: "Obiekty", desc: "Produkty, logo, grafiki, zwierzęta – ostre, czyste krawędzie. Szybki." },
-  { id: "precise", label: "Dokładny", desc: "Najdokładniejszy przy złożonych scenach. Wolniejszy (kilka–kilkanaście sekund) i wymaga dużo pamięci – ok. 5 GB RAM na czas obliczeń." },
+  { id: "people", label: tr("Ludzie"), desc: tr("Portrety i sylwetki – najlepiej radzi sobie z włosami. Szybki.") },
+  { id: "objects", label: tr("Obiekty"), desc: tr("Produkty, logo, grafiki, zwierzęta – ostre, czyste krawędzie. Szybki.") },
+  { id: "precise", label: tr("Dokładny"), desc: tr("Najdokładniejszy przy złożonych scenach. Wolniejszy (kilka–kilkanaście sekund) i wymaga dużo pamięci – ok. 5 GB RAM na czas obliczeń.") },
 ];
 const bg = {
   mode: BG_MODES.some((m) => m.id === localStorage.getItem("cutcut.bgMode")) ? localStorage.getItem("cutcut.bgMode") : "people",
@@ -960,7 +961,7 @@ async function refreshBgModels() {
 
 async function removeBackground() {
   if (!S.img || S.busy) return;
-  if (!IO.hasNative()) return app.toast("Usuwanie tła działa w aplikacji Cut Cut.", "error");
+  if (!IO.hasNative()) return app.toast(tr("Usuwanie tła działa w aplikacji Cut Cut."), "error");
   if (S.stroke) return;
   const mode = BG_MODES.find((m) => m.id === bg.mode);
   try {
@@ -968,29 +969,29 @@ async function removeBackground() {
     const info = bg.models.find((m) => m.id === mode.id);
     if (!info?.ready) {
       const ok = await IO.ask(
-        `Tryb „${mode.label}” korzysta z modelu sztucznej inteligencji, który trzeba jednorazowo pobrać (ok. ${mb(info?.size ?? 0)} MB).\n\n` +
-          "Model działa na tym komputerze – zdjęcia nigdzie nie są wysyłane.",
-        "Pobrać model AI?", "Pobierz", "Anuluj",
+        tr`Tryb „${mode.label}” korzysta z modelu sztucznej inteligencji, który trzeba jednorazowo pobrać (ok. ${mb(info?.size ?? 0)} MB).\n\n` +
+          tr("Model działa na tym komputerze – zdjęcia nigdzie nie są wysyłane."),
+        tr("Pobrać model AI?"), tr("Pobierz"), tr("Anuluj"),
       );
       if (!ok) return;
-      setBusy("Pobieranie modelu AI…");
+      setBusy(tr("Pobieranie modelu AI…"));
       await IO.downloadBgModel(mode.id, ({ done, total }) => {
         const pct = total ? Math.min(100, Math.floor((done / total) * 100)) : 0;
-        setBusy(`Pobieranie modelu AI… ${pct}% (${mb(done)} z ${mb(total)} MB)`);
+        setBusy(tr`Pobieranie modelu AI… ${pct}% (${mb(done)} z ${mb(total)} MB)`);
       });
       if (info) info.ready = true;
       syncControls();
-      app.toast("Model AI pobrany – kolejne użycia nie wymagają internetu.");
+      app.toast(tr("Model AI pobrany – kolejne użycia nie wymagają internetu."));
     }
-    setBusy("Usuwanie tła…");
+    setBusy(tr("Usuwanie tła…"));
     const t0 = performance.now();
     const cut = await IO.removeBackground(S.img, mode.id);
     applyCutout(cut);
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    app.toast(`Tło usunięte w ${secs} s (${cut.gpu ? "karta graficzna" : "procesor"}). Zapisz jako PNG lub WebP, aby zachować przezroczystość.`);
+    app.toast(tr`Tło usunięte w ${secs} s (${cut.gpu ? tr("karta graficzna") : tr("procesor")}). Zapisz jako PNG lub WebP, aby zachować przezroczystość.`);
   } catch (err) {
     console.error(err);
-    app.toast(`Nie udało się usunąć tła: ${err.message ?? err}`, "error");
+    app.toast(tr`Nie udało się usunąć tła: ${err.message ?? err}`, "error");
   } finally {
     setBusy(false);
   }
@@ -1403,7 +1404,7 @@ function paintFill(input, origin) {
 function sliderRow({ label, min, max, step = 1, def, get, set, fmt }) {
   const row = document.createElement("div");
   row.className = "srow";
-  row.title = "Dwuklik – przywróć domyślne";
+  row.title = tr("Dwuklik – przywróć domyślne");
   row.innerHTML = `<div class="srow-top"><span>${label}</span><span class="srow-val"></span></div>
     <input type="range" min="${min}" max="${max}" step="${step}">`;
   const input = row.querySelector("input");
@@ -1472,7 +1473,7 @@ function buildAdjustPane() {
   const rows = ADJUSTMENTS.map((a) =>
     sliderRow({ ...a, get: () => S.p.adj[a.key], set: (v) => (S.p.adj[a.key] = v) }),
   );
-  const reset = button("Przywróć korekty", "i-reset", () => {
+  const reset = button(tr("Przywróć korekty"), "i-reset", () => {
     const b = snapshot();
     S.p.adj = defaultParams().adj;
     commit(b);
@@ -1494,18 +1495,18 @@ function buildAdjustPane() {
     controls.push(() => c.classList.toggle("active", bg.mode === m.id));
     modes.appendChild(c);
   }
-  const cutout = button("Usuń tło", "i-cutout", removeBackground, "pbtn primary wide");
+  const cutout = button(tr("Usuń tło"), "i-cutout", removeBackground, "pbtn primary wide");
   const hint = document.createElement("p");
   hint.className = "psec-hint";
   controls.push(() => {
     const m = BG_MODES.find((x) => x.id === bg.mode);
     const info = bg.models?.find((x) => x.id === bg.mode);
-    const dl = info && !info.ready ? ` Przy pierwszym użyciu pobierze się model (${mb(info.size)} MB).` : "";
-    hint.textContent = `${m.desc}${dl} Działa lokalnie – zdjęcie nie opuszcza komputera.`;
+    const dl = info && !info.ready ? tr` Przy pierwszym użyciu pobierze się model (${mb(info.size)} MB).` : "";
+    hint.textContent = tr`${m.desc}${dl} Działa lokalnie – zdjęcie nie opuszcza komputera.`;
   });
   pane.append(
-    section("Usuń tło", modes, cutout, hint),
-    section("Światło i kolor", ...rows),
+    section(tr("Usuń tło"), modes, cutout, hint),
+    section(tr("Światło i kolor"), ...rows),
     section(null, reset),
   );
 }
@@ -1536,7 +1537,7 @@ function buildFilterPane() {
     grid.appendChild(tile);
   }
   const strength = sliderRow({
-    label: "Siła filtra", min: 0, max: 100, def: 100,
+    label: tr("Siła filtra"), min: 0, max: 100, def: 100,
     get: () => S.p.filterStrength,
     set: (v) => (S.p.filterStrength = v),
     fmt: (v) => `${v}%`,
@@ -1603,14 +1604,14 @@ function buildCropPane() {
   const rot = document.createElement("div");
   rot.className = "btn-grid";
   rot.append(
-    button("W lewo", "i-rot-l", () => rotate90(-1)),
-    button("W prawo", "i-rot-r", () => rotate90(1)),
-    button("Poziomo", "i-flip-h", () => flip(true)),
-    button("Pionowo", "i-flip-v", () => flip(false)),
+    button(tr("W lewo"), "i-rot-l", () => rotate90(-1)),
+    button(tr("W prawo"), "i-rot-r", () => rotate90(1)),
+    button(tr("Poziomo"), "i-flip-h", () => flip(true)),
+    button(tr("Pionowo"), "i-flip-v", () => flip(false)),
   );
 
   const straighten = sliderRow({
-    label: "Prostowanie", min: -45, max: 45, step: 0.1, def: 0,
+    label: tr("Prostowanie"), min: -45, max: 45, step: 0.1, def: 0,
     get: () => S.p.angle,
     set: (v) => {
       setAngle(v);
@@ -1624,20 +1625,20 @@ function buildCropPane() {
   controls.push(() => {
     if (!S.img) return (info.textContent = "");
     const r = cropRect();
-    info.textContent = `Kadr: ${Math.round(r.w)} × ${Math.round(r.h)} px` +
-      (S.p.outSize ? ` · eksport ${S.p.outSize.w} × ${S.p.outSize.h} px` : "");
+    info.textContent = tr`Kadr: ${Math.round(r.w)} × ${Math.round(r.h)} px` +
+      (S.p.outSize ? tr` · eksport ${S.p.outSize.w} × ${S.p.outSize.h} px` : "");
   });
 
   const actions = document.createElement("div");
   actions.className = "btn-row";
   actions.append(
-    button("Resetuj kadr i obrót", "i-reset", resetGeometry, "pbtn ghost"),
+    button(tr("Resetuj kadr i obrót"), "i-reset", resetGeometry, "pbtn ghost"),
   );
 
   pane.append(
-    section("Proporcje", chips),
-    section("Media społecznościowe", list),
-    section("Obrót i odbicie", rot, straighten),
+    section(tr("Proporcje"), chips),
+    section(tr("Media społecznościowe"), list),
+    section(tr("Obrót i odbicie"), rot, straighten),
     section(null, info, actions),
   );
 }
@@ -1671,7 +1672,7 @@ function buildDrawPane() {
   }
   const custom = document.createElement("label");
   custom.className = "swatch custom";
-  custom.title = "Własny kolor";
+  custom.title = tr("Własny kolor");
   custom.innerHTML = '<input type="color">';
   const picker = custom.querySelector("input");
   picker.addEventListener("input", () => setInkColor(picker.value));
@@ -1683,7 +1684,7 @@ function buildDrawPane() {
     picker.value = c;
   });
   swatches.appendChild(custom);
-  const colorSec = section("Kolor", swatches);
+  const colorSec = section(tr("Kolor"), swatches);
   controls.push(() => (colorSec.hidden = panelKind() === "eraser"));
 
   const size = document.createElement("div");
@@ -1698,14 +1699,14 @@ function buildDrawPane() {
     sizeIn.min = k.min;
     sizeIn.max = k.max;
     sizeIn.value = panelSize();
-    sizeLabel.textContent = k.id === "text" ? "Wielkość tekstu" : k.id === "eraser" ? "Rozmiar gumki" : "Grubość";
+    sizeLabel.textContent = k.id === "text" ? tr("Wielkość tekstu") : k.id === "eraser" ? tr("Rozmiar gumki") : tr("Grubość");
     sizeVal.textContent = String(panelSize());
     paintFill(sizeIn, k.min);
   });
 
   const textOpts = document.createElement("div");
   textOpts.className = "chips seg";
-  for (const [key, label] of [["bold", "Pogrubienie"], ["bg", "Tło pod tekstem"]]) {
+  for (const [key, label] of [["bold", tr("Pogrubienie")], ["bg", tr("Tło pod tekstem")]]) {
     const c = document.createElement("button");
     c.className = "chip";
     c.textContent = label;
@@ -1717,8 +1718,8 @@ function buildDrawPane() {
 
   const rot = document.createElement("div");
   rot.className = "srow";
-  rot.title = "Dwuklik – bez obrotu";
-  rot.innerHTML = `<div class="srow-top"><span>Obrót</span><span class="srow-val"></span></div><input type="range" min="-180" max="180" step="1">`;
+  rot.title = tr("Dwuklik – bez obrotu");
+  rot.innerHTML = `<div class="srow-top"><span>${tr("Obrót")}</span><span class="srow-val"></span></div><input type="range" min="-180" max="180" step="1">`;
   const rotVal = rot.querySelector(".srow-val"), rotIn = rot.querySelector("input");
   rotIn.addEventListener("input", () => setSelAngle(+rotIn.value, true));
   rotIn.addEventListener("change", commitSel);
@@ -1729,7 +1730,7 @@ function buildDrawPane() {
     button("−90°", "i-rot-l", () => setSelAngle(Math.round(objAngle(selMark())) - 90)),
     button("+90°", "i-rot-r", () => setSelAngle(Math.round(objAngle(selMark())) + 90)),
   );
-  const rotSec = section("Obrót", rot, rotBtns);
+  const rotSec = section(tr("Obrót"), rot, rotBtns);
   controls.push(() => {
     const m = S.textEdit ? null : selMark();
     rotSec.hidden = !m || !ROTATABLE.has(m.t);
@@ -1743,19 +1744,19 @@ function buildDrawPane() {
   const hint = document.createElement("p");
   hint.className = "psec-hint";
   controls.push(() => (hint.textContent = selMark()
-    ? "Zaznaczony obiekt: przeciągnij, aby przesunąć, uchwyty – zmiana rozmiaru (Shift – proporcje), okrągły uchwyt u góry – obrót (Shift – co 15°). Kolor i grubość zmieniasz w panelu. Delete – usuń, Esc – odznacz."
-    : kindDef(inkKind()).hint + (freehand() ? "" : " Kliknij istniejący obiekt, aby go zaznaczyć i edytować.")));
+    ? tr("Zaznaczony obiekt: przeciągnij, aby przesunąć, uchwyty – zmiana rozmiaru (Shift – proporcje), okrągły uchwyt u góry – obrót (Shift – co 15°). Kolor i grubość zmieniasz w panelu. Delete – usuń, Esc – odznacz.")
+    : kindDef(inkKind()).hint + (freehand() ? "" : tr(" Kliknij istniejący obiekt, aby go zaznaczyć i edytować."))));
 
-  const clear = button("Usuń wszystkie rysunki", "i-trash", clearMarks, "pbtn ghost wide");
+  const clear = button(tr("Usuń wszystkie rysunki"), "i-trash", clearMarks, "pbtn ghost wide");
   controls.push(() => (clear.disabled = !S.img || !S.p.marks.length));
   const note = document.createElement("p");
   note.className = "psec-hint";
-  note.textContent = "Grubość i wielkość odnoszą się do tego, co widzisz na ekranie. Rysunki trafiają do eksportu, a korekty i filtry ich nie zmieniają. [ ] – zmiana rozmiaru.";
+  note.textContent = tr("Grubość i wielkość odnoszą się do tego, co widzisz na ekranie. Rysunki trafiają do eksportu, a korekty i filtry ich nie zmieniają. [ ] – zmiana rozmiaru.");
 
   pane.append(
-    section("Narzędzie", kinds, hint),
+    section(tr("Narzędzie"), kinds, hint),
     colorSec,
-    section("Rozmiar", size, textOpts),
+    section(tr("Rozmiar"), size, textOpts),
     rotSec,
     section(null, clear, note),
   );
@@ -1805,7 +1806,7 @@ function setBusy(text) {
 /* ============================== Otwieranie ============================== */
 
 async function openDialog() {
-  if (!IO.hasNative()) return app.toast("Otwieranie plików działa w aplikacji Cut Cut.", "error");
+  if (!IO.hasNative()) return app.toast(tr("Otwieranie plików działa w aplikacji Cut Cut."), "error");
   const picked = await IO.pickImages();
   if (picked?.length) openPaths(picked);
 }
@@ -1813,7 +1814,7 @@ async function openDialog() {
 /** Otwiera jedno lub wiele zdjęć – każde trafia na pasek biblioteki, ostatnie staje się aktywne. */
 async function openPaths(paths) {
   if (S.busy || !paths.length) return;
-  if (!renderer) return app.toast("Ten komputer nie obsługuje WebGL2 – edycja zdjęć niedostępna.", "error");
+  if (!renderer) return app.toast(tr("Ten komputer nie obsługuje WebGL2 – edycja zdjęć niedostępna."), "error");
   app.activate("photo");
   let last = null;
   const failed = [];
@@ -1822,14 +1823,14 @@ async function openPaths(paths) {
       const path = paths[i];
       const existing = lib.items.find((it) => it.file.path === path);
       if (existing) { last = existing; continue; }
-      setBusy(paths.length > 1 ? `Wczytywanie ${i + 1} z ${paths.length}…` : "Wczytywanie…");
+      setBusy(paths.length > 1 ? tr`Wczytywanie ${i + 1} z ${paths.length}…` : tr("Wczytywanie…"));
       try {
         const img = await IO.loadImage(path, renderer.maxSize);
         const it = newItem(path, img);
         lib.items.push(it);
         last = it;
         makeBaseThumb(it);
-        if (img.downscaled) app.toast(`${it.file.name}: zmniejszono do ${img.w} × ${img.h} (limit karty graficznej).`);
+        if (img.downscaled) app.toast(tr`${it.file.name}: zmniejszono do ${img.w} × ${img.h} (limit karty graficznej).`);
       } catch (err) {
         console.error(err);
         failed.push(`${IO.fileName(path)}: ${err.message ?? err}`);
@@ -1839,7 +1840,7 @@ async function openPaths(paths) {
     setBusy(false);
   }
   if (last) activateItem(last);
-  if (failed.length) app.toast(`Nie udało się otworzyć: ${failed.join(" · ")}`, "error");
+  if (failed.length) app.toast(tr`Nie udało się otworzyć: ${failed.join(" · ")}`, "error");
 }
 
 /* ============================== Biblioteka (pasek zdjęć) ============================== */
@@ -1934,8 +1935,8 @@ async function closeItem(it) {
   const history = it === lib.active ? S.history : it.history;
   if (history.length !== it.savedLen) {
     const ok = await IO.ask(
-      `„${it.file.name}” ma zmiany, które nie zostały wyeksportowane. Zamknąć mimo to?`,
-      "Zamknąć zdjęcie?", "Zamknij", "Anuluj",
+      tr`„${it.file.name}” ma zmiany, które nie zostały wyeksportowane. Zamknąć mimo to?`,
+      tr("Zamknąć zdjęcie?"), tr("Zamknij"), tr("Anuluj"),
     );
     if (!ok) return;
   }
@@ -1951,6 +1952,17 @@ async function closeItem(it) {
     renderStrip();
   }
 }
+
+// Zmiana języka wczytuje okno ponownie – niewyeksportowane zmiany w zdjęciach by przepadły.
+app.onBeforeClose?.(async (reason) => {
+  if (reason !== "reload") return true;
+  const dirty = lib.items.filter((it) => (it === lib.active ? S.history : it.history).length !== it.savedLen);
+  if (!dirty.length) return true;
+  return IO.ask(
+    tr`Niewyeksportowane zmiany w zdjęciach: ${dirty.length}. Po zmianie języka przepadną. Zmienić język mimo to?`,
+    tr("Zmiana języka"), tr("Zmień"), tr("Anuluj"),
+  );
+});
 
 function stepItem(dir) {
   if (!lib.items.length) return;
@@ -1968,7 +1980,7 @@ function renderStrip() {
       b.tabIndex = 0;
       const x = document.createElement("button");
       x.className = "strip-close";
-      x.title = "Zamknij zdjęcie";
+      x.title = tr("Zamknij zdjęcie");
       x.innerHTML = '<svg class="ico"><use href="#i-close"/></svg>';
       x.addEventListener("click", (e) => { e.stopPropagation(); closeItem(it); });
       b.append(it.thumb, x);
@@ -2025,8 +2037,8 @@ function setExportSize(w, from = "w") {
   ex.wIn.value = W;
   ex.hIn.value = H;
   const notes = [];
-  if (!ex.format.alpha) notes.push("Przezroczystość zostanie zastąpiona białym tłem.");
-  if (ex.format.maxSize) notes.push(`Ikony mają maksymalnie ${ex.format.maxSize} px.`);
+  if (!ex.format.alpha) notes.push(tr("Przezroczystość zostanie zastąpiona białym tłem."));
+  if (ex.format.maxSize) notes.push(tr`Ikony mają maksymalnie ${ex.format.maxSize} px.`);
   ex.note.textContent = notes.join(" ");
 }
 
@@ -2095,13 +2107,13 @@ function openExport() {
 }
 
 async function doExport() {
-  if (!IO.hasNative()) return app.toast("Zapisywanie działa w aplikacji Cut Cut.", "error");
+  if (!IO.hasNative()) return app.toast(tr("Zapisywanie działa w aplikacji Cut Cut."), "error");
   const fmt = ex.format;
   const base = S.file.name.replace(/\.[^.]+$/, "");
   const path = await IO.pickSavePath(`${base}.${fmt.ext}`, fmt);
   if (!path) return;
   el.dlg.close();
-  setBusy("Zapisywanie…");
+  setBusy(tr("Zapisywanie…"));
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   try {
     const { w, h } = ex;
@@ -2124,10 +2136,10 @@ async function doExport() {
       await IO.saveImage(path, fmt.id, w, h, px);
     }
     if (lib.active) lib.active.savedLen = S.history.length;
-    app.toast(`Zapisano: ${IO.fileName(path)}`);
+    app.toast(tr`Zapisano: ${IO.fileName(path)}`);
   } catch (err) {
     console.error(err);
-    app.toast(`Nie udało się zapisać: ${err.message ?? err}`, "error");
+    app.toast(tr`Nie udało się zapisać: ${err.message ?? err}`, "error");
   } finally {
     setBusy(false);
   }

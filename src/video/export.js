@@ -5,6 +5,7 @@
 //   res  – procent rozmiaru projektu (50…200) albo "custom" (wtedy w × h),
 //   fps  – "project" albo liczba, kbps – null = tryb jakości (suwak quality 0..100).
 
+import { tr, locale, decimal } from "../i18n.js";
 import * as M from "./model.js";
 import * as IO from "./io.js";
 import { cubeText, isIdentity, colorKey } from "./color.js";
@@ -16,13 +17,13 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export const PRESETS = [
   // Rozmiar i FPS projektu (czyli materiału, gdy projekt jest „jak materiał”), jakość zamiast bitrate.
-  { id: "source", label: "Jak materiał" },
+  { id: "source", label: tr("Jak materiał") },
   { id: "yt1080", label: "YouTube 1080p", w: 1920, h: 1080, fps: "project≤60", container: "mp4", vcodec: "h264", kbps: (fps) => (fps > 30 ? 18000 : 12000), acodec: "aac", akbps: 384 },
   { id: "yt4k", label: "YouTube 4K", w: 3840, h: 2160, fps: "project≤60", container: "mp4", vcodec: "h264", kbps: (fps) => (fps > 30 ? 68000 : 45000), acodec: "aac", akbps: 384 },
   { id: "vertical", label: "TikTok / Reels / Shorts", w: 1080, h: 1920, fps: 30, container: "mp4", vcodec: "h264", kbps: () => 10000, acodec: "aac", akbps: 192 },
-  { id: "ig45", label: "Instagram – post 4:5", w: 1080, h: 1350, fps: 30, container: "mp4", vcodec: "h264", kbps: () => 8000, acodec: "aac", akbps: 192 },
-  { id: "ig11", label: "Instagram – kwadrat", w: 1080, h: 1080, fps: 30, container: "mp4", vcodec: "h264", kbps: () => 8000, acodec: "aac", akbps: 192 },
-  { id: "custom", label: "Własne" },
+  { id: "ig45", label: tr("Instagram – post 4:5"), w: 1080, h: 1350, fps: 30, container: "mp4", vcodec: "h264", kbps: () => 8000, acodec: "aac", akbps: 192 },
+  { id: "ig11", label: tr("Instagram – kwadrat"), w: 1080, h: 1080, fps: 30, container: "mp4", vcodec: "h264", kbps: () => 8000, acodec: "aac", akbps: 192 },
+  { id: "custom", label: tr("Własne") },
 ];
 
 /** Kontenery i pasujące kodeki – ta sama tabela co `container_codecs` w render.rs. */
@@ -88,8 +89,8 @@ function normalize(s) {
 
 function sourceOf(p, mediaId) {
   const m = M.mediaOf(p, mediaId);
-  if (!m) throw new Error("Brak pliku w galerii.");
-  if (m.missing) throw new Error(`Brak pliku źródłowego: ${IO.fileName(m.path)}`);
+  if (!m) throw new Error(tr("Brak pliku w galerii."));
+  if (m.missing) throw new Error(tr`Brak pliku źródłowego: ${IO.fileName(m.path)}`);
   return m;
 }
 
@@ -229,7 +230,7 @@ export function audioJob(p, scope, format, outPath) {
     outro = edge(p.outro);
   } else {
     const f = M.findItem(p, scope.id);
-    if (!f || f.track === "t1") throw new Error("Brak elementu z dźwiękiem.");
+    if (!f || f.track === "t1") throw new Error(tr("Brak elementu z dźwiękiem."));
     audio = [audioEntry(p, f.item, 0)];
   }
   return {
@@ -263,8 +264,8 @@ const el = (tag, cls, text) => {
   if (text != null) e.textContent = text;
   return e;
 };
-const fmtMb = (kbps) => `${(kbps / 1000).toLocaleString("pl-PL", { maximumFractionDigits: 1 })} Mb/s`;
-const fmtFps = (f) => String(f).replace(".", ",");
+const fmtMb = (kbps) => `${(kbps / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} Mb/s`;
+const fmtFps = (f) => decimal(f);
 
 function loadSettings(p) {
   let saved = null;
@@ -289,20 +290,20 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
   /* Widok ustawień */
   const settings = el("div");
   settings.id = "vx-settings";
-  const title = el("h2", null, "Eksportuj film");
+  const title = el("h2", null, tr("Eksportuj film"));
   const sub = el("div", "vx-sub");
   const presets = el("div", "vx-presets");
   for (const P of PRESETS) {
     const b = el("button", "vx-preset");
     b.type = "button";
     b.dataset.preset = P.id;
-    b.append(el("span", "vx-preset-name", P.label), el("span", "vx-preset-spec", P.w ? `${P.w}×${P.h}` : "format, kodek, FPS…"));
+    b.append(el("span", "vx-preset-name", P.label), el("span", "vx-preset-spec", P.w ? `${P.w}×${P.h}` : tr("format, kodek, FPS…")));
     b.addEventListener("click", () => setPreset(P.id));
     presets.append(b);
   }
   const warn = el("div", "vx-warn");
   const warnText = el("span");
-  const warnBtn = el("button", "tb-btn", "Zmień format projektu");
+  const warnBtn = el("button", "tb-btn", tr("Zmień format projektu"));
   warnBtn.type = "button";
   warn.append(warnText, warnBtn);
   warnBtn.addEventListener("click", () => {
@@ -330,10 +331,10 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
   };
   const container = chipRow("vx-container");
   const vcodec = chipRow("vx-vcodec");
-  const hwBtn = el("button", "chip vx-hw", "Karta graficzna");
+  const hwBtn = el("button", "chip vx-hw", tr("Karta graficzna"));
   hwBtn.type = "button";
   hwBtn.id = "vx-hw";
-  hwBtn.title = "Kodowanie sprzętowe – szybciej, plik zwykle nieco większy";
+  hwBtn.title = tr("Kodowanie sprzętowe – szybciej, plik zwykle nieco większy");
   const res = chipRow("vx-res");
   const sizeRow = el("div", "size-row vx-size");
   const wIn = el("input"), hIn = el("input");
@@ -362,23 +363,23 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
   kRow.append(kIn, el("span", null, "Mb/s"));
   const acodec = chipRow("vx-acodec");
   const akbps = chipRow("vx-akbps");
-  const rateField = field("Jakość", rateMode, qIn, kRow);
+  const rateField = field(tr("Jakość"), rateMode, qIn, kRow);
   rateField.querySelector(".field-label").append(qVal);
-  const audioField = field("Dźwięk", acodec, akbps);
-  const vField = field("Kodek obrazu", vcodec);
+  const audioField = field(tr("Dźwięk"), acodec, akbps);
+  const vField = field(tr("Kodek obrazu"), vcodec);
   vcodec.after(hwBtn);
   custom.append(
-    field("Format pliku", container),
+    field(tr("Format pliku"), container),
     vField,
-    field("Rozdzielczość", res, sizeRow),
-    field("Klatki na sekundę", fpsRow),
+    field(tr("Rozdzielczość"), res, sizeRow),
+    field(tr("Klatki na sekundę"), fpsRow),
     rateField,
     audioField,
   );
 
   const actions = el("div", "modal-actions");
-  const close = el("button", "tb-btn", "Anuluj");
-  const go = el("button", "tb-btn primary", "Eksportuj…");
+  const close = el("button", "tb-btn", tr("Anuluj"));
+  const go = el("button", "tb-btn primary", tr("Eksportuj…"));
   close.type = go.type = "button";
   close.id = "vx-close";
   go.id = "vx-go";
@@ -392,23 +393,23 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
   const barFill = el("div");
   bar.append(barFill);
   const progText = el("div", "vx-progress-text");
-  const stop = el("button", "tb-btn", "Anuluj");
+  const stop = el("button", "tb-btn", tr("Anuluj"));
   stop.type = "button";
   stop.id = "vx-stop";
   const progActions = el("div", "modal-actions");
   progActions.append(stop);
-  progress.append(el("h2", null, "Eksportowanie filmu"), progFile, bar, progText, progActions);
+  progress.append(el("h2", null, tr("Eksportowanie filmu")), progFile, bar, progText, progActions);
 
   const done = el("div", "vx-done");
   const doneFile = el("div", "vx-file");
-  const reveal = el("button", "tb-btn", "Pokaż w folderze");
-  const ok = el("button", "tb-btn primary", "Zamknij");
+  const reveal = el("button", "tb-btn", tr("Pokaż w folderze"));
+  const ok = el("button", "tb-btn primary", tr("Zamknij"));
   reveal.type = ok.type = "button";
   reveal.id = "vx-reveal";
   ok.id = "vx-ok";
   const doneActions = el("div", "modal-actions");
   doneActions.append(reveal, ok);
-  done.append(el("h2", null, "Film zapisany"), doneFile, doneActions);
+  done.append(el("h2", null, tr("Film zapisany")), doneFile, doneActions);
   body.append(settings, progress, done);
 
   const view = (v) => {
@@ -447,20 +448,20 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
     const p = getProject();
     const { w, h } = outSize(s, p), fps = outFps(s, p), D = M.duration(p);
     const isCustom = s.preset === "custom";
-    sub.textContent = `${IO.fmtDur(D)} · ${p.v1.length} ${p.v1.length === 1 ? "klip" : p.v1.length < 5 ? "klipy" : "klipów"} · projekt ${p.canvas.w}×${p.canvas.h}`;
+    sub.textContent = `${IO.fmtDur(D)} · ${p.v1.length} ${tr(p.v1.length === 1 ? "klip" : p.v1.length < 5 ? "klipy" : "klipów")} · ${tr("projekt")} ${p.canvas.w}×${p.canvas.h}`;
     for (const b of presets.children) b.classList.toggle("active", b.dataset.preset === s.preset);
-    presets.querySelector('[data-preset="source"] .vx-preset-spec').textContent = `${even(p.canvas.w)}×${even(p.canvas.h)} · ${fmtFps(p.canvas.fps)} kl./s`;
+    presets.querySelector('[data-preset="source"] .vx-preset-spec').textContent = `${even(p.canvas.w)}×${even(p.canvas.h)} · ${tr`${fmtFps(p.canvas.fps)} kl./s`}`;
     warn.hidden = !aspectMismatch(s, p);
-    warnText.textContent = `Proporcje wyniku (${w}×${h}) różnią się od projektu (${p.canvas.w}×${p.canvas.h}) – obraz zostanie dopasowany wg ustawień klipów.`;
+    warnText.textContent = tr`Proporcje wyniku (${w}×${h}) różnią się od projektu (${p.canvas.w}×${p.canvas.h}) – obraz zostanie dopasowany wg ustawień klipów.`;
 
     const gif = s.vcodec === "gif";
-    const parts = [`${VCODECS[s.vcodec]}${s.hw ? " (karta graficzna)" : ""}`, `${w}×${h}`, `${fmtFps(gif ? Math.min(fps, 25) : fps)} kl./s`];
-    if (!gif) parts.push(s.kbps ? fmtMb(s.kbps) : `jakość ${s.quality}`);
-    parts.push(s.acodec ? `${ACODECS[s.acodec]}${["pcm", "flac"].includes(s.acodec) ? "" : ` ${s.akbps} kb/s`}` : "bez dźwięku");
+    const parts = [`${VCODECS[s.vcodec]}${s.hw ? tr(" (karta graficzna)") : ""}`, `${w}×${h}`, tr`${fmtFps(gif ? Math.min(fps, 25) : fps)} kl./s`];
+    if (!gif) parts.push(s.kbps ? fmtMb(s.kbps) : tr`jakość ${s.quality}`);
+    parts.push(s.acodec ? `${ACODECS[s.acodec]}${["pcm", "flac"].includes(s.acodec) ? "" : ` ${s.akbps} kb/s`}` : tr("bez dźwięku"));
     let line = parts.join(" · ");
     if (s.kbps && !gif) {
       const mb = (((s.kbps + (s.acodec ? s.akbps : 0)) * D) / 8 / 1000);
-      line += ` · ok. ${mb < 10 ? mb.toFixed(1).replace(".", ",") : Math.round(mb)} MB`;
+      line += tr` · ok. ${mb < 10 ? decimal(mb.toFixed(1)) : Math.round(mb)} MB`;
     }
     summary.textContent = line;
 
@@ -472,14 +473,14 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
     const hw = hwFor(s.vcodec);
     hwBtn.hidden = !hw;
     hwBtn.classList.toggle("active", !!s.hw);
-    chips(res, RES_CHOICES.map((r) => [r, r === "custom" ? "Własna" : r === 100 ? "Projekt" : `${r} %`]), s.res, (v) =>
+    chips(res, RES_CHOICES.map((r) => [r, r === "custom" ? tr("Własna") : r === 100 ? tr("Projekt") : `${r} %`]), s.res, (v) =>
       set(v === "custom" ? { res: v, w, h } : { res: v }));
     sizeRow.hidden = s.res !== "custom";
     if (document.activeElement !== wIn) wIn.value = w;
     if (document.activeElement !== hIn) hIn.value = h;
-    chips(fpsRow, FPS_CHOICES.map((f) => [f, f === "project" ? `Projekt (${fmtFps(p.canvas.fps)})` : String(f)]), s.fps, (v) => set({ fps: v }));
+    chips(fpsRow, FPS_CHOICES.map((f) => [f, f === "project" ? tr`Projekt (${fmtFps(p.canvas.fps)})` : String(f)]), s.fps, (v) => set({ fps: v }));
     rateField.hidden = gif;
-    chips(rateMode, [["q", "Jakość"], ["b", "Bitrate"]], s.kbps ? "b" : "q", (v) =>
+    chips(rateMode, [["q", tr("Jakość")], ["b", "Bitrate"]], s.kbps ? "b" : "q", (v) =>
       set({ kbps: v === "b" ? s.kbps || (w * h >= 3840 * 2160 ? 45000 : 10000) : null }));
     qIn.hidden = !!s.kbps;
     kRow.hidden = !s.kbps;
@@ -487,7 +488,7 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
     qVal.textContent = s.kbps ? "" : `${s.quality}`;
     if (s.kbps && document.activeElement !== kIn) kIn.value = s.kbps / 1000;
     audioField.hidden = !c.a.length;
-    chips(acodec, [...c.a.map((a) => [a, ACODECS[a]]), [null, "Bez dźwięku"]], s.acodec, (v) => set({ acodec: v }));
+    chips(acodec, [...c.a.map((a) => [a, ACODECS[a]]), [null, tr("Bez dźwięku")]], s.acodec, (v) => set({ acodec: v }));
     akbps.hidden = !s.acodec || ["pcm", "flac"].includes(s.acodec);
     chips(akbps, AKBPS.map((k) => [k, `${k} kb/s`]), s.akbps, (v) => set({ akbps: v }));
   }
@@ -509,7 +510,7 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
       dir = await IO.desktopDir();
     } catch {}
     const label = containerOf(s.container).label;
-    const path = await IO.pickSave(dir ? `${dir.replace(/[\\/]$/, "")}\\${name}` : name, [{ name: `Film ${label}`, extensions: [s.container] }]);
+    const path = await IO.pickSave(dir ? `${dir.replace(/[\\/]$/, "")}\\${name}` : name, [{ name: tr`Film ${label}`, extensions: [s.container] }]);
     if (!path) return;
     localStorage.setItem(KEY, JSON.stringify(s));
     let job;
@@ -530,7 +531,7 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
       running = null;
       view("done");
       reveal.onclick = () => IO.reveal(path).catch((e) => toast(IO.errText(e), "error"));
-      toast(`Zapisano film: ${IO.fileName(path)}`);
+      toast(tr`Zapisano film: ${IO.fileName(path)}`);
     } catch (e) {
       const cancelled = running?.cancelled || IO.errText(e) === "Anulowano";
       running = null;
@@ -545,7 +546,7 @@ export function createExportDialog({ dialog, getProject, edit, toast, canvasForF
     let text = `${Math.round(f * 100)} %`;
     if (running && f > 0.02 && f < 1) {
       const elapsed = (performance.now() - running.t0) / 1000;
-      text += ` · zostało ok. ${IO.fmtDur(((1 - f) * elapsed) / f)}`;
+      text += tr` · zostało ok. ${IO.fmtDur(((1 - f) * elapsed) / f)}`;
     }
     progText.textContent = text;
   }
@@ -617,17 +618,17 @@ async function target(where, stem, ext, filter) {
  * where: "desktop" | "saveAs" | "photo" (otwiera w obszarze Zdjęcia). Zwraca ścieżkę albo null.
  */
 export async function saveFrame(p, t, where) {
-  if (!p.v1.length) throw new Error("Oś czasu jest pusta.");
+  if (!p.v1.length) throw new Error(tr("Oś czasu jest pusta."));
   const first = M.mediaOf(p, p.v1[0].media);
   const stem = `${IO.stemOf(first.path)}_${frameStamp(t, p.canvas.fps)}`;
-  const path = await target(where, stem, "png", { name: "Obraz PNG / JPG", extensions: ["png", "jpg"] });
+  const path = await target(where, stem, "png", { name: tr("Obraz PNG / JPG"), extensions: ["png", "jpg"] });
   if (!path) return null;
   const container = /\.jpe?g$/i.test(path) ? "jpg" : "png";
   await IO.exportFrame(await sliceJob(p, { container, path }, t));
   if (where === "photo") {
     if (window.CutCut?.openInPhoto) await window.CutCut.openInPhoto(path);
-    else toast(`Obszar Zdjęcia niedostępny. Klatkę zapisano w ${path}`, "error");
-  } else toast(where === "desktop" ? `Zapisano na pulpicie: ${IO.fileName(path)}` : `Zapisano klatkę: ${IO.fileName(path)}`);
+    else toast(tr`Obszar Zdjęcia niedostępny. Klatkę zapisano w ${path}`, "error");
+  } else toast(where === "desktop" ? tr`Zapisano na pulpicie: ${IO.fileName(path)}` : tr`Zapisano klatkę: ${IO.fileName(path)}`);
   return path;
 }
 
@@ -648,18 +649,18 @@ export async function saveAudio(p, scope, where, format = "wav", wrap = (fn) => 
   if (where === "audio") format = "wav";
   const F = AUDIO_FORMATS[format] ?? AUDIO_FORMATS.wav;
   const src = scopeSource(p, scope);
-  if (!src) throw new Error("Brak dźwięku do eksportu.");
+  if (!src) throw new Error(tr("Brak dźwięku do eksportu."));
   const stem = `${IO.stemOf(src.path)}_dzwiek`;
-  const path = await target(where, stem, format, { name: `Dźwięk ${F.label}`, extensions: [format] });
+  const path = await target(where, stem, format, { name: tr`Dźwięk ${F.label}`, extensions: [format] });
   if (!path) return null;
   await wrap(() => IO.exportAudio(audioJob(p, scope, format, path), `audio-${Date.now()}`, null));
   if (where !== "audio") {
-    toast(where === "desktop" ? `Zapisano na pulpicie: ${IO.fileName(path)}` : `Zapisano dźwięk: ${IO.fileName(path)}`);
+    toast(where === "desktop" ? tr`Zapisano na pulpicie: ${IO.fileName(path)}` : tr`Zapisano dźwięk: ${IO.fileName(path)}`);
     return { path, result: null };
   }
   const api = window.CutCut?.audio;
   if (!api?.edit) {
-    toast(`Zakładka Dźwięk nie jest jeszcze gotowa. Dźwięk zapisano w ${path}`, "error");
+    toast(tr`Zakładka Dźwięk nie jest jeszcze gotowa. Dźwięk zapisano w ${path}`, "error");
     return { path, result: null };
   }
   return { path, result: await api.edit({ path, title: IO.fileName(src.path) }) };

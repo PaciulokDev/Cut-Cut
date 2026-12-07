@@ -11,6 +11,8 @@
     import { run } from "./runner.js";
     const out = document.getElementById("out");
     const names = (new URLSearchParams(location.search).get("t") || "").split(",").filter(Boolean);
+    // Testy sprawdzają polskie napisy – język nie może zależeć od ustawień przeglądarki.
+    localStorage.setItem("cutcut.lang", "pl");
     let lines = [];
     try {
       for (const n of names) await import(`./${n}.test.js`);

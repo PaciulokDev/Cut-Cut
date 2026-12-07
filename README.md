@@ -4,7 +4,7 @@ Szybki i prosty edytor wideo, zdjęć i dźwięku dla Windows – trzy narzędzi
 programie. Rdzeń w Rust (Tauri 2), interfejs w HTML/CSS/JS renderowany przez systemowy WebView2.
 
 *A fast, simple video, photo and audio editor for Windows, built with Rust (Tauri 2) and a
-vanilla web UI. The interface is in Polish.*
+vanilla web UI. The interface is available in Polish and English (switch PL / EN in the top bar).*
 
 ## Co potrafi
 
@@ -16,6 +16,11 @@ vanilla web UI. The interface is in Polish.*
   formatów łącznie z HEIC i RAW. [Więcej](#usuwanie-tła)
 - **Dźwięk** – cięcie, przejścia, normalizacja do LUFS, korektor, usuwanie szumu, nagrywanie
   z mikrofonu, eksport do WAV / FLAC / MP3 / AAC / OGG / Opus. [Więcej](#dźwięk)
+
+- **Dwa języki** – interfejs po polsku albo po angielsku, przełącznik **PL / EN** na górnym
+  pasku. Przy pierwszym uruchomieniu język dobiera się do systemu. [Więcej](#języki)
+- **O programie** – przycisk ⓘ z informacją o autorach i przycisk ♥ „Wesprzyj” prowadzący
+  do dobrowolnej wpłaty na [coffee.to/czako](https://coffee.to/czako).
 
 Wszystko działa na Twoim komputerze – żadnych kont, chmury ani wysyłania plików.
 
@@ -35,7 +40,9 @@ Wymagania i szczegóły – zob. [Wymagania](#wymagania-windows) i [Uruchamianie
 
 ```
 src/                 interfejs – bez bundlera
-  app.js             powłoka: zakładki obszarów, powiadomienia (window.CutCut)
+  app.js             powłoka: zakładki obszarów, powiadomienia (window.CutCut), język, „O programie”
+  i18n.js            tłumaczenia: tr("polski tekst") / tr`… ${x} …`, wybór języka
+  lang/en.js         słownik angielski (klucz = tekst polski z kodu)
   photo/             obszar „Zdjęcia”
     photo.js         kontroler: stan, historia, narzędzia, panele, eksport
     renderer.js      WebGL2 – geometria + korekty + filtry w jednym shaderze
@@ -75,6 +82,8 @@ src-tauri/src/
   wic.rs             dekodowanie kodekami Windows (HEIC, RAW, AVIF, JXR…)
   segment.rs         usuwanie tła – modele AI przez ONNX Runtime, pobieranie modeli
   matte.rs           dopracowanie maski: filtr prowadzony + odzyskiwanie koloru krawędzi
+  i18n.rs            język komunikatów błędów (makro tr!, komenda set_language)
+  about.rs           otwieranie strony wsparcia (stały adres) w przeglądarce
 src-tauri/redist/
   DirectML.dll       dołączany do instalatora (obliczenia AI na karcie graficznej)
   ffmpeg.exe         FFmpeg 9.1 (pobiera scripts/get-ffmpeg.ps1, nie jest w repozytorium)
@@ -253,6 +262,32 @@ cargo build --release  # zoptymalizowany plik: src-tauri\target\release\cut-cut.
 ```
 
 Podgląd samego interfejsu bez kompilacji: otwórz `src/index.html` w przeglądarce.
+
+## Języki
+
+Interfejs jest dostępny po polsku i po angielsku. Wybór (PL / EN na górnym pasku) jest
+zapamiętywany; zmiana wczytuje okno ponownie – projekt wideo ma autozapis, a przy
+niewyeksportowanych zdjęciach lub nagraniach program najpierw zapyta.
+
+Tłumaczenia działają jak gettext – kluczem jest polski tekst z kodu:
+
+```js
+import { tr } from "../i18n.js";
+tr("Zapisz jako…");                       // → "Save as…"
+tr`Wczytywanie ${i} z ${n}…`;             // klucz "Wczytywanie {} z {}…"
+```
+
+Angielskie teksty są w [src/lang/en.js](src/lang/en.js) (brak wpisu = tekst polski).
+Statyczny HTML tłumaczy się sam przy starcie, a komunikaty błędów z Rusta korzystają
+z makra `tr!("…", "…")`. Test `tests/web/i18n.test.js` pilnuje, żeby w wersji angielskiej
+nie został żaden polski napis.
+
+## Autorzy i wsparcie
+
+- **Mateusz Wódkowski** – pomysł
+- **Claude** – programowanie, design
+
+Cut Cut jest darmowy. Jeśli Ci się przydaje, możesz postawić kawę: [coffee.to/czako](https://coffee.to/czako) ♥
 
 ## Licencja
 

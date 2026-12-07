@@ -73,14 +73,14 @@ fn channels_of(layout: &str) -> u32 {
 pub fn parse_probe(path: &str, stderr: &str) -> Result<MediaInfo, String> {
     let header = stderr.lines().find(|l| l.starts_with("Input #0, ")).ok_or_else(|| {
         let last = stderr.lines().map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("");
-        format!("Nie można otworzyć pliku: {last}")
+        tr!("Nie można otworzyć pliku: {last}", "Cannot open the file: {last}")
     })?;
     let container = header["Input #0, ".len()..].split(", from '").next().unwrap_or("").to_string();
     let duration = stderr
         .lines()
         .find_map(|l| l.trim().strip_prefix("Duration: "))
         .and_then(|r| parse_hms(r.split(',').next().unwrap_or("")))
-        .ok_or("Nie można odczytać długości pliku.")?;
+        .ok_or_else(|| tr!("Nie można odczytać długości pliku.", "Cannot read the file's duration."))?;
 
     let lines: Vec<&str> = stderr.lines().collect();
     let mut video = None;
@@ -178,7 +178,7 @@ pub fn peaks(samples: &[i16], points: usize) -> Vec<f32> {
 /// Stały klucz pliku do pamięci podręcznej: ścieżka, rozmiar i data zmiany.
 pub fn cache_key(path: &Path) -> Result<String, String> {
     use sha2::{Digest, Sha256};
-    let meta = std::fs::metadata(path).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
+    let meta = std::fs::metadata(path).map_err(|e| tr!("Nie można odczytać pliku: {e}", "Cannot read the file: {e}"))?;
     let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
     let mut h = Sha256::new();
     h.update(format!("{}|{}|{}", path.display(), meta.len(), mtime).as_bytes());
@@ -186,7 +186,7 @@ pub fn cache_key(path: &Path) -> Result<String, String> {
 }
 
 fn path_str(p: &Path) -> Result<&str, String> {
-    p.to_str().ok_or_else(|| "Nieobsługiwana ścieżka pliku.".to_string())
+    p.to_str().ok_or_else(|| tr!("Nieobsługiwana ścieżka pliku.", "Unsupported file path."))
 }
 
 pub fn probe_file(path: &Path) -> Result<MediaInfo, String> {
@@ -203,7 +203,7 @@ pub fn make_proxy(src: &Path, info: &MediaInfo, dir: &Path, on_progress: impl Fn
     if out.is_file() {
         return Ok(out);
     }
-    std::fs::create_dir_all(dir).map_err(|e| format!("Nie można utworzyć katalogu kopii: {e}"))?;
+    std::fs::create_dir_all(dir).map_err(|e| tr!("Nie można utworzyć katalogu kopii: {e}", "Cannot create the working-copy folder: {e}"))?;
     let part = dir.join(format!("{key}.part.{ext}"));
     let mut args: Vec<std::ffi::OsString> = vec!["-i".into(), src.as_os_str().into()];
     if info.video.is_some() {
@@ -222,14 +222,14 @@ pub fn make_proxy(src: &Path, info: &MediaInfo, dir: &Path, on_progress: impl Fn
         let _ = std::fs::remove_file(&part);
         return Err(e);
     }
-    std::fs::rename(&part, &out).map_err(|e| format!("Nie można zapisać kopii roboczej: {e}"))?;
+    std::fs::rename(&part, &out).map_err(|e| tr!("Nie można zapisać kopii roboczej: {e}", "Cannot save the working copy: {e}"))?;
     Ok(out)
 }
 
 /// Miniatury klatek (JPEG) w podanych chwilach; gotowe pliki z pamięci podręcznej.
 pub fn make_thumbs(src: &Path, times: &[f64], height: u32, dir: &Path) -> Result<Vec<PathBuf>, String> {
     let dir = dir.join(cache_key(src)?);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Nie można utworzyć katalogu miniatur: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| tr!("Nie można utworzyć katalogu miniatur: {e}", "Cannot create the thumbnail folder: {e}"))?;
     let s = path_str(src)?;
     let mut out = Vec::with_capacity(times.len());
     for &t in times {

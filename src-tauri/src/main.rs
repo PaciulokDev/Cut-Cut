@@ -1,6 +1,10 @@
 // Ukrywa okno konsoli w wersji release na Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[macro_use]
+mod i18n;
+
+mod about;
 mod audio;
 mod ffmpeg;
 mod imaging;
@@ -21,6 +25,8 @@ fn main() {
             _ => tauri::webview::PermissionResponse::Default,
         })
         .invoke_handler(tauri::generate_handler![
+            about::open_support_page,
+            i18n::set_language,
             audio::audio_load,
             audio::ffmpeg_status,
             ffmpeg::ffmpeg_cancel,

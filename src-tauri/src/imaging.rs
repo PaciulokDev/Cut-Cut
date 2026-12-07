@@ -43,14 +43,14 @@ fn extension(path: &str) -> String {
 pub fn load_image(path: String, decode: Option<bool>) -> Result<Response, String> {
     let force = decode.unwrap_or(false);
     if !force && BROWSER_NATIVE.contains(&extension(&path).as_str()) {
-        let bytes = std::fs::read(&path).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
+        let bytes = std::fs::read(&path).map_err(|e| tr!("Nie można odczytać pliku: {e}", "Cannot read the file: {e}"))?;
         return Ok(packet(KIND_ENCODED, 0, 0, &bytes));
     }
 
     let (w, h, rgba) = match decode_with_image(&path) {
         Ok(v) => v,
         Err(first) => decode_with_system(&path).map_err(|second| {
-            format!("Nieobsługiwany lub uszkodzony plik.\n{first}\n{second}")
+            tr!("Nieobsługiwany lub uszkodzony plik.\n{first}\n{second}", "Unsupported or damaged file.\n{first}\n{second}")
         })?,
     };
     Ok(packet(KIND_RGBA, w, h, &rgba))
@@ -78,7 +78,7 @@ fn decode_with_system(path: &str) -> Result<(u32, u32, Vec<u8>), String> {
 
 #[cfg(not(windows))]
 fn decode_with_system(_path: &str) -> Result<(u32, u32, Vec<u8>), String> {
-    Err("Brak systemowych kodeków".into())
+    Err(tr!("Brak systemowych kodeków", "No system codecs"))
 }
 
 /// Zapisuje obraz. Dane przychodzą jako surowe ciało żądania, parametry w nagłówkach:
@@ -111,9 +111,9 @@ pub async fn save_image(request: Request<'_>) -> Result<(), String> {
 }
 
 fn encode(path: &str, format: &str, (w, h): (u32, u32), data: Vec<u8>) -> Result<(), String> {
-    let fail = |e: image::ImageError| format!("Błąd zapisu: {e}");
+    let fail = |e: image::ImageError| tr!("Błąd zapisu: {e}", "Write error: {e}");
     if format == "encoded" {
-        return std::fs::write(path, data).map_err(|e| format!("Błąd zapisu: {e}"));
+        return std::fs::write(path, data).map_err(|e| tr!("Błąd zapisu: {e}", "Write error: {e}"));
     }
     let rgba = RgbaImage::from_raw(w, h, data).ok_or("Niepoprawny rozmiar danych obrazu")?;
     let img = DynamicImage::ImageRgba8(rgba);

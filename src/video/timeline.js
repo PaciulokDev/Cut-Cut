@@ -3,6 +3,7 @@
 // Zmiany w trakcie przeciągania trafiają od razu do projektu (onLive), a historia dostaje
 // jeden krok: onBegin() przed pierwszą zmianą, onCommit() po puszczeniu przycisku.
 
+import { tr } from "../i18n.js";
 import * as M from "./model.js";
 import * as IO from "./io.js";
 import { kindDef } from "../photo/inkedit.js";
@@ -203,7 +204,7 @@ export function createTimeline(root, { getProject, getTime, onSeek, onSelect, on
         const on = c.transition.type !== "none" && e.trans > 0;
         d.className = "tl-trans" + (on ? " on" : "") + (sel === `transition:${c.id}` ? " sel" : "");
         d.dataset.clip = c.id;
-        d.title = on ? `Przejście: ${M.TRANSITIONS.find((t) => t.id === c.transition.type)?.label}` : "Dodaj przejście";
+        d.title = on ? tr`Przejście: ${M.TRANSITIONS.find((t) => t.id === c.transition.type)?.label}` : tr("Dodaj przejście");
         d.style.left = `${toX(e.start + e.trans / 2)}px`;
         v1.appendChild(d);
       }
@@ -223,7 +224,7 @@ export function createTimeline(root, { getProject, getTime, onSeek, onSelect, on
     rows.t1.style.height = labT1.style.height = `${nLanes * LANE_H}px`;
     const t1 = document.createDocumentFragment();
     for (const o of p.t1) {
-      const mk = o.mark, label = mk.t === "text" ? (mk.text || "Tekst").split("\n")[0] : kindDef(mk.t)?.label ?? mk.t;
+      const mk = o.mark, label = mk.t === "text" ? (mk.text || tr("Tekst")).split("\n")[0] : kindDef(mk.t)?.label ?? mk.t;
       const el = itemEl("overlay", o.id, o.start, o.duration, label);
       el.style.top = `${lanes.get(o.id) * LANE_H + 2}px`;
       if (sel === o.id) el.classList.add("sel");

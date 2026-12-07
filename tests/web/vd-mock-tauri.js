@@ -66,7 +66,8 @@ export function defaultHandlers() {
 }
 
 /** Ładuje aplikację z atrapą; `ws` – obszar aktywowany po starcie. */
-export async function loadApp(handlers = defaultHandlers(), { ws = "video", width = 1280, height = 800 } = {}) {
+export async function loadApp(handlers = defaultHandlers(), { ws = "video", width = 1280, height = 800, lang = "pl" } = {}) {
+  localStorage.setItem("cutcut.lang", lang);
   const html = await (await fetch("/src/index.html")).text();
   const frame = document.createElement("iframe");
   frame.style.cssText = `width:${width}px;height:${height}px;border:0`;
